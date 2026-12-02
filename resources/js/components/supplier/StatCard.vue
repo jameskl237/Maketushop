@@ -1,10 +1,12 @@
 <script setup>
 import { Card, CardContent } from '@/components/ui/card';
+import InfoTooltip from '@/components/ui/InfoTooltip.vue';
 
 defineProps({
     title: { type: String, required: true },
     value: { type: [String, Number], required: true },
     hint: { type: String, default: '' },
+    tooltip: { type: String, default: '' },
     loading: { type: Boolean, default: false },
     icon: { type: [Object, Function], default: null },
     trendType: { type: String, default: 'neutral' }, // neutral | positive
@@ -25,7 +27,10 @@ defineProps({
 
             <div v-else class="flex items-center justify-between gap-2">
                 <div>
-                    <p class="text-[11px] sm:text-sm text-muted-foreground">{{ title }}</p>
+                    <div class="flex items-center gap-1">
+                        <p class="text-[11px] sm:text-sm text-muted-foreground">{{ title }}</p>
+                        <InfoTooltip v-if="tooltip" :text="tooltip" />
+                    </div>
                     <p class="mt-0.5 text-base sm:text-xl font-semibold tracking-tight text-foreground">{{ value }}</p>
                     <p v-if="hint" class="mt-1 text-[10px] sm:text-xs" :class="trendType === 'positive' ? 'text-emerald-600' : 'text-muted-foreground'">
                         {{ hint }}

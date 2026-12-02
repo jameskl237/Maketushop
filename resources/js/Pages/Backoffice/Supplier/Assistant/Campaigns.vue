@@ -1,11 +1,13 @@
 <script setup>
 import SupplierLayout from '@/Layouts/SupplierLayout.vue';
+import AssistantGuide from '@/components/supplier/AssistantGuide.vue';
 import AssistantTabs from '@/components/supplier/AssistantTabs.vue';
 import InputError from '@/components/InputError.vue';
 import Pagination from '@/components/Pagination.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import InfoTooltip from '@/components/ui/InfoTooltip.vue';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Head, router, useForm } from '@inertiajs/vue3';
@@ -89,6 +91,10 @@ const statusVariant = (status) => ({ sent: 'default', failed: 'destructive' }[st
             <div class="space-y-4">
                 <AssistantTabs :shop-id="shop.id" active="campaigns" />
 
+                <AssistantGuide />
+
+                <p class="text-sm text-muted-foreground">{{ $t('supplier.assistant.campaignIntro') }}</p>
+
                 <Card>
                     <CardContent class="space-y-3 p-4">
                         <div class="flex flex-wrap items-baseline justify-between gap-2">
@@ -100,7 +106,10 @@ const statusVariant = (status) => ({ sent: 'default', failed: 'destructive' }[st
 
                         <form v-else class="space-y-3" @submit.prevent="submit">
                             <div class="space-y-1">
-                                <Label for="cmp-template">{{ $t('supplier.assistant.campaignTemplate') }}</Label>
+                                <div class="flex items-center gap-1.5">
+                                    <Label for="cmp-template">{{ $t('supplier.assistant.campaignTemplate') }}</Label>
+                                    <InfoTooltip :text="$t('supplier.assistant.tipCampaignTemplate')" :label="$t('supplier.assistant.tipLabel')" />
+                                </div>
                                 <select id="cmp-template" v-model="form.template_id" required class="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
                                     <option value="" disabled>{{ $t('supplier.assistant.chooseTemplate') }}</option>
                                     <option v-for="item in templates" :key="item.id" :value="item.id">{{ item.name }}</option>
@@ -119,29 +128,41 @@ const statusVariant = (status) => ({ sent: 'default', failed: 'destructive' }[st
                             <InputError :message="form.errors.parameters" />
                             <div class="grid gap-3 sm:grid-cols-2">
                                 <div class="space-y-1">
-                                    <Label for="cmp-tags">{{ $t('supplier.assistant.campaignTags') }}</Label>
+                                    <div class="flex items-center gap-1.5">
+                                        <Label for="cmp-tags">{{ $t('supplier.assistant.campaignTags') }}</Label>
+                                        <InfoTooltip :text="$t('supplier.assistant.tipCampaignTags')" :label="$t('supplier.assistant.tipLabel')" />
+                                    </div>
                                     <Input id="cmp-tags" v-model="tagsInput" placeholder="vip, acheteur" />
                                     <p class="text-xs text-muted-foreground">{{ $t('supplier.assistant.campaignTagsHelp') }}</p>
                                 </div>
                                 <div class="space-y-1">
-                                    <Label for="cmp-date">{{ $t('supplier.assistant.scheduledAt') }}</Label>
+                                    <div class="flex items-center gap-1.5">
+                                        <Label for="cmp-date">{{ $t('supplier.assistant.scheduledAt') }}</Label>
+                                        <InfoTooltip :text="$t('supplier.assistant.tipCampaignDate')" :label="$t('supplier.assistant.tipLabel')" />
+                                    </div>
                                     <Input id="cmp-date" v-model="form.scheduled_at" type="datetime-local" />
                                     <InputError :message="form.errors.scheduled_at" />
                                 </div>
                             </div>
 
-                            <div class="flex flex-wrap items-center gap-3">
-                                <Button type="button" size="sm" variant="outline" :disabled="estimating || !hasAccess" @click="runEstimate">
-                                    {{ estimating ? $t('supplier.assistant.estimating') : $t('supplier.assistant.estimate') }}
-                                </Button>
-                                <p v-if="estimate && !estimate.exceeds_quota" class="text-sm">
-                                    {{ $t('supplier.assistant.estimateResult', estimate) }}
-                                </p>
-                                <p v-if="estimate?.exceeds_quota" class="text-sm text-destructive">{{ $t('supplier.assistant.estimateExceeds') }}</p>
-                                <p v-if="estimateFailed" class="text-sm text-destructive">{{ $t('supplier.assistant.estimateError') }}</p>
+                            <div class="rounded-lg border border-border bg-muted/40 p-3 text-sm">
+                                <div class="flex items-center gap-1.5 font-medium">
+                                    {{ $t('supplier.assistant.tipCampaignCost') }}
+                                    <InfoTooltip :text="$t('supplier.assistant.tipEstimate')" :label="$t('supplier.assistant.tipLabel')" />
+                                </div>
+                                <div class="mt-2 flex flex-wrap items-center gap-3">
+                                    <Button type="button" size="sm" variant="outline" :disabled="estimating || !hasAccess" @click="runEstimate">
+                                        {{ estimating ? $t('supplier.assistant.estimating') : $t('supplier.assistant.estimate') }}
+                                    </Button>
+                                    <p v-if="estimate && !estimate.exceeds_quota" class="text-sm">
+                                        {{ $t('supplier.assistant.estimateResult', estimate) }}
+                                    </p>
+                                    <p v-if="estimate?.exceeds_quota" class="text-sm text-destructive">{{ $t('supplier.assistant.estimateExceeds') }}</p>
+                                    <p v-if="estimateFailed" class="text-sm text-destructive">{{ $t('supplier.assistant.estimateError') }}</p>
+                                </div>
                             </div>
 
-                            <Button type="submit" :disabled="form.processing || !hasAccess">
+                            <Button type="submit" class="w-full sm:w-auto" :disabled="form.processing || !hasAccess">
                                 {{ form.scheduled_at ? $t('supplier.assistant.schedule') : $t('supplier.assistant.launch') }}
                             </Button>
                         </form>

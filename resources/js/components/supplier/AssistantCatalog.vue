@@ -3,6 +3,7 @@ import Pagination from '@/components/Pagination.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import InfoTooltip from '@/components/ui/InfoTooltip.vue';
 import { router, useForm, usePoll } from '@inertiajs/vue3';
 import { computed, watch } from 'vue';
 import { datetime } from '@/lib/orders';
@@ -36,7 +37,10 @@ watch(pending, (value) => (value ? start() : stop()), { immediate: true });
 <template>
     <Card>
         <CardContent class="space-y-3 p-6">
-            <h3 class="font-semibold">{{ $t('supplier.assistant.stepCatalog') }}</h3>
+            <div class="flex items-center gap-1.5">
+                <h3 class="font-semibold">{{ $t('supplier.assistant.stepCatalog') }}</h3>
+                <InfoTooltip :text="$t('supplier.assistant.catalogHelp')" :label="$t('supplier.assistant.tipLabel')" />
+            </div>
             <p class="text-sm text-muted-foreground">{{ $t('supplier.assistant.catalogIntro') }}</p>
 
             <div v-if="enabled && stats" class="space-y-0.5 text-sm">
@@ -51,9 +55,13 @@ watch(pending, (value) => (value ? start() : stop()), { immediate: true });
             <Button size="sm" :variant="enabled ? 'outline' : 'default'" :disabled="form.processing || !hasAccess" @click="sync">
                 {{ enabled ? $t('supplier.assistant.catalogResync') : $t('supplier.assistant.catalogSync') }}
             </Button>
+            <p class="text-xs text-muted-foreground">{{ $t('supplier.assistant.tipCatalogSync') }}</p>
 
             <template v-if="catalog?.data?.length">
-                <p class="pt-2 text-xs text-muted-foreground">{{ $t('supplier.assistant.catalogHighlightHelp') }}</p>
+                <div class="flex items-center gap-1.5 pt-2">
+                    <p class="text-xs text-muted-foreground">{{ $t('supplier.assistant.catalogHighlightHelp') }}</p>
+                    <InfoTooltip :text="$t('supplier.assistant.tipCatalogHighlight')" :label="$t('supplier.assistant.tipLabel')" />
+                </div>
                 <ul class="divide-y divide-border rounded-lg border border-border">
                     <li v-for="item in catalog.data" :key="item.id" class="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
                         <div class="min-w-0">

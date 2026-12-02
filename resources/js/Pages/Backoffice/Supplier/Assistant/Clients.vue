@@ -1,11 +1,14 @@
 <script setup>
 import SupplierLayout from '@/Layouts/SupplierLayout.vue';
+import AssistantGuide from '@/components/supplier/AssistantGuide.vue';
 import AssistantTabs from '@/components/supplier/AssistantTabs.vue';
 import InputError from '@/components/InputError.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import InfoTooltip from '@/components/ui/InfoTooltip.vue';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Head, router, useForm } from '@inertiajs/vue3';
 import { reactive, ref } from 'vue';
 
@@ -79,14 +82,22 @@ const remove = (client, message) => {
             <div class="space-y-4">
                 <AssistantTabs :shop-id="shop.id" active="clients" />
 
+                <AssistantGuide />
+
+                <p class="text-sm text-muted-foreground">{{ $t('supplier.assistant.clientsIntro') }}</p>
+
                 <p v-if="loadError" class="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive" role="alert">{{ loadError }}</p>
 
                 <Card>
                     <CardContent class="p-4">
+                        <div class="mb-2 flex items-center gap-1.5 text-sm font-medium">
+                            {{ $t('supplier.assistant.filter') }}
+                            <InfoTooltip :text="$t('supplier.assistant.tipSearchClients')" :label="$t('supplier.assistant.tipLabel')" />
+                        </div>
                         <form class="grid gap-2 sm:grid-cols-[1fr_10rem_10rem_auto]" @submit.prevent="load()">
                             <Input v-model="filters.search" :placeholder="$t('supplier.assistant.search')" :aria-label="$t('supplier.assistant.search')" />
                             <Input v-model="filters.tag" :placeholder="$t('supplier.assistant.allTags')" :aria-label="$t('supplier.assistant.tags')" />
-                            <select v-model="filters.opted_out" class="h-10 rounded-md border border-input bg-background px-3 text-sm" :aria-label="$t('supplier.assistant.allClients')">
+                            <select v-model="filters.opted_out" class="h-10 rounded-md border border-input bg-background px-3 text-sm" :aria-label="$t('supplier.assistant.allClients')" :title="$t('supplier.assistant.tipFilterOptOut')">
                                 <option value="">{{ $t('supplier.assistant.allClients') }}</option>
                                 <option value="0">{{ $t('supplier.assistant.subscribed') }}</option>
                                 <option value="1">{{ $t('supplier.assistant.unsubscribed') }}</option>
@@ -106,10 +117,13 @@ const remove = (client, message) => {
                                         <Input v-model="editForm.name" :placeholder="$t('supplier.assistant.name')" :aria-label="$t('supplier.assistant.name')" />
                                         <Input v-model="editForm.tags" :placeholder="$t('supplier.assistant.tagsHelp')" :aria-label="$t('supplier.assistant.tags')" />
                                     </div>
-                                    <label class="flex items-center gap-2 text-xs">
-                                        <input v-model="editForm.opted_out" type="checkbox" />
-                                        {{ $t('supplier.assistant.markOptedOut') }}
-                                    </label>
+                                    <div class="flex items-center gap-1.5 text-xs">
+                                        <label class="flex items-center gap-2">
+                                            <input v-model="editForm.opted_out" type="checkbox" class="h-4 w-4" />
+                                            {{ $t('supplier.assistant.markOptedOut') }}
+                                        </label>
+                                        <InfoTooltip :text="$t('supplier.assistant.tipOptOut')" :label="$t('supplier.assistant.tipLabel')" />
+                                    </div>
                                     <div class="flex gap-2">
                                         <Button type="submit" size="sm" :disabled="editForm.processing">{{ $t('supplier.assistant.save') }}</Button>
                                         <Button type="button" size="sm" variant="outline" @click="editing = null">{{ $t('supplier.assistant.cancel') }}</Button>
@@ -141,14 +155,29 @@ const remove = (client, message) => {
                 <Card>
                     <CardContent class="p-4">
                         <h3 class="mb-3 font-semibold">{{ $t('supplier.assistant.addClient') }}</h3>
-                        <form class="grid gap-2 sm:grid-cols-[1fr_1fr_1fr_auto]" @submit.prevent="create">
-                            <div>
-                                <Input v-model="createForm.phone" required :placeholder="$t('supplier.assistant.phone')" :aria-label="$t('supplier.assistant.phone')" />
+                        <form class="grid gap-3 sm:grid-cols-3" @submit.prevent="create">
+                            <div class="space-y-1">
+                                <div class="flex items-center gap-1.5">
+                                    <Label for="client-phone">{{ $t('supplier.assistant.phone') }}</Label>
+                                    <InfoTooltip :text="$t('supplier.assistant.tipClientPhone')" :label="$t('supplier.assistant.tipLabel')" />
+                                </div>
+                                <Input id="client-phone" v-model="createForm.phone" required placeholder="+225 07 00 00 00 00" />
                                 <InputError :message="createForm.errors.phone" />
                             </div>
-                            <Input v-model="createForm.name" :placeholder="$t('supplier.assistant.name')" :aria-label="$t('supplier.assistant.name')" />
-                            <Input v-model="createForm.tags" :placeholder="$t('supplier.assistant.tagsHelp')" :aria-label="$t('supplier.assistant.tags')" />
-                            <Button type="submit" :disabled="createForm.processing || !hasAccess">{{ $t('supplier.assistant.add') }}</Button>
+                            <div class="space-y-1">
+                                <Label for="client-name">{{ $t('supplier.assistant.name') }}</Label>
+                                <Input id="client-name" v-model="createForm.name" :aria-label="$t('supplier.assistant.name')" />
+                            </div>
+                            <div class="space-y-1">
+                                <div class="flex items-center gap-1.5">
+                                    <Label for="client-tags">{{ $t('supplier.assistant.tags') }}</Label>
+                                    <InfoTooltip :text="$t('supplier.assistant.tipClientTags')" :label="$t('supplier.assistant.tipLabel')" />
+                                </div>
+                                <Input id="client-tags" v-model="createForm.tags" :placeholder="$t('supplier.assistant.tagsHelp')" />
+                            </div>
+                            <div class="sm:col-span-3">
+                                <Button type="submit" class="w-full sm:w-auto" :disabled="createForm.processing || !hasAccess">{{ $t('supplier.assistant.add') }}</Button>
+                            </div>
                         </form>
                     </CardContent>
                 </Card>

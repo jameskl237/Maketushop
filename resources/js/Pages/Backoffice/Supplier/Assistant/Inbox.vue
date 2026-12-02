@@ -1,10 +1,12 @@
 <script setup>
 import SupplierLayout from '@/Layouts/SupplierLayout.vue';
+import AssistantGuide from '@/components/supplier/AssistantGuide.vue';
 import AssistantTabs from '@/components/supplier/AssistantTabs.vue';
 import Pagination from '@/components/Pagination.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import InfoTooltip from '@/components/ui/InfoTooltip.vue';
 import { Input } from '@/components/ui/input';
 import InputError from '@/components/InputError.vue';
 import { Head, Link, router, useForm, usePoll } from '@inertiajs/vue3';
@@ -66,6 +68,10 @@ const toggleAi = () => router.put(
             <div class="space-y-4">
                 <AssistantTabs :shop-id="shop.id" active="inbox" />
 
+                <AssistantGuide />
+
+                <p class="text-sm text-muted-foreground">{{ $t('supplier.assistant.inboxIntro') }}</p>
+
                 <div class="grid gap-4 lg:grid-cols-[20rem_1fr]">
                     <Card>
                         <CardContent class="p-2">
@@ -96,11 +102,12 @@ const toggleAi = () => router.put(
                             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
                                 <div class="min-w-0">
                                     <p class="truncate font-medium">{{ clientLabel(conversation) || $t('supplier.assistant.unknownClient') }}</p>
-                                    <p class="text-xs text-muted-foreground">
+                                    <p class="flex items-center gap-1 text-xs text-muted-foreground">
                                         {{ conversation.ai_enabled ? $t('supplier.assistant.aiActive') : $t('supplier.assistant.aiPaused') }}
+                                        <InfoTooltip :text="$t('supplier.assistant.tipAiStatus')" :label="$t('supplier.assistant.tipLabel')" />
                                     </p>
                                 </div>
-                                <Button size="sm" variant="outline" :disabled="!hasAccess" @click="toggleAi">
+                                <Button size="sm" variant="outline" :disabled="!hasAccess" :title="$t('supplier.assistant.tipTakeOver')" @click="toggleAi">
                                     {{ conversation.ai_enabled ? $t('supplier.assistant.takeOver') : $t('supplier.assistant.handBack') }}
                                 </Button>
                             </div>
@@ -138,14 +145,20 @@ const toggleAi = () => router.put(
                                     :aria-label="$t('supplier.assistant.replyPlaceholder')"
                                 />
                                 <div class="flex items-center justify-between gap-2">
-                                    <p class="text-xs text-muted-foreground">{{ $t('supplier.assistant.replyCost', { credits: REPLY_COST }) }}</p>
+                                    <p class="flex items-center gap-1 text-xs text-muted-foreground">
+                                        {{ $t('supplier.assistant.replyCost', { credits: REPLY_COST }) }}
+                                        <InfoTooltip :text="$t('supplier.assistant.tipReply')" :label="$t('supplier.assistant.tipLabel')" />
+                                    </p>
                                     <Button type="submit" size="sm" :disabled="form.processing || !hasAccess">
                                         {{ form.processing ? $t('supplier.assistant.sending') : $t('supplier.assistant.send') }}
                                     </Button>
                                 </div>
                             </form>
                             <form v-else class="space-y-2 rounded-lg bg-muted/50 p-3" @submit.prevent="sendTemplate">
-                                <p class="text-sm text-muted-foreground">{{ $t('supplier.assistant.windowClosed') }}</p>
+                                <div class="flex items-start gap-1.5">
+                                    <p class="flex-1 text-sm text-muted-foreground">{{ $t('supplier.assistant.windowClosed') }}</p>
+                                    <InfoTooltip :text="$t('supplier.assistant.tipTemplateRequired')" :label="$t('supplier.assistant.tipLabel')" />
+                                </div>
                                 <template v-if="templates.length">
                                     <select v-model="templateForm.template_id" required class="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" :aria-label="$t('supplier.assistant.chooseTemplate')">
                                         <option value="" disabled>{{ $t('supplier.assistant.chooseTemplate') }}</option>
