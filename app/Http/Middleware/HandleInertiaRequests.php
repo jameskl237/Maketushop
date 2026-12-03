@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\Category;
+use App\Support\WhatsAppPhone;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Inertia\Middleware;
@@ -31,21 +32,24 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
+        $user = $request->user();
+
         return [
             ...parent::share($request),
             'auth' => [
-                'user' => $request->user(),
+                'user' => $user,
                 'google_oauth_configured' => filled(config('services.google.client_id'))
                     && filled(config('services.google.client_secret'))
                     && filled(config('services.google.redirect')),
-                'must_set_phone' => $request->user() && $request->user()->google_id && !$request->user()->phone,
-                'is_vendeur' => (bool) $request->user()?->isVendeur(),
-                'is_prestataire' => (bool) $request->user()?->isPrestataire(),
-                'favorite_product_ids' => fn () => $request->user()
-                    ? $request->user()->favoriteProductIds()
+                'must_set_phone' => $user && $user->google_id && !$user->phone,
+                'must_set_whatsapp' => $user && ! WhatsAppPhone::isValid($user->phone),
+                'is_vendeur' => (bool) $user?->isVendeur(),
+                'is_prestataire' => (bool) $user?->isPrestataire(),
+                'favorite_product_ids' => fn () => $user
+                    ? $user->favoriteProductIds()
                     : [],
-                'favorite_service_ids' => fn () => $request->user()
-                    ? $request->user()->favoriteServiceIds()
+                'favorite_service_ids' => fn () => $user
+                    ? $user->favoriteServiceIds()
                     : [],
             ],
             'flash' => [

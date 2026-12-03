@@ -162,7 +162,14 @@
         "deleteAccount": "Supprimer le compte",
         "deleteAccountHelp": "Une fois votre compte supprimé, toutes vos données seront définitivement effacées.",
         "deleteAccountConfirmTitle": "Êtes-vous sûr de vouloir supprimer votre compte ?",
-        "deleteAccountConfirmHelp": "Cette action est irréversible. Entrez votre mot de passe pour confirmer."
+        "deleteAccountConfirmHelp": "Cette action est irréversible. Entrez votre mot de passe pour confirmer.",
+        "whatsappRequiredTitle": "Numéro WhatsApp obligatoire",
+        "whatsappRequiredHelp": "Pour continuer, ajoute un numéro WhatsApp valide. Ce numéro sert aux notifications et aux échanges importants.",
+        "whatsappRequiredWhy": "Nous te le demandons une seule fois. Une fois enregistré, tu ne verras plus cette fenêtre.",
+        "whatsappNumber": "Numéro WhatsApp",
+        "countryCode": "Indicatif pays",
+        "whatsappFormatTip": "Utilise ton vrai numéro WhatsApp au format international. Exemple : +237 6XX XX XX XX.",
+        "whatsappFormatExample": "Format attendu : indicatif pays + numéro (sans espaces inutiles)."
     },
     "supplier": {
         "role": "Fournisseur",

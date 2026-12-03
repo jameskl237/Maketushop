@@ -1,5 +1,5 @@
 <script setup>
-import { Info } from 'lucide-vue-next';
+import { Info, X } from 'lucide-vue-next';
 import { nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { cn } from '@/lib/utils';
 
@@ -10,62 +10,41 @@ const props = defineProps({
 });
 
 const open = ref(false);
-const pinned = ref(false);
 const trigger = ref(null);
 const popover = ref(null);
 const position = ref({ top: 0, left: 0, width: 288 });
 const id = `tooltip-${useId()}`;
-let hideTimer = null;
 
 const place = () => {
     if (!trigger.value || typeof window === 'undefined') {
         return;
     }
 
-    const margin = 8;
+    const margin = 12;
     const rect = trigger.value.getBoundingClientRect();
-    const width = Math.min(288, window.innerWidth - margin * 2);
+    const width = Math.min(320, window.innerWidth - margin * 2);
     const left = Math.max(margin, Math.min(rect.left, window.innerWidth - width - margin));
+    const top = Math.min(rect.bottom + 8, window.innerHeight - 80);
 
-    position.value = { top: rect.bottom + 6, left, width };
+    position.value = { top, left, width };
 };
 
 const show = async () => {
-    clearTimeout(hideTimer);
     open.value = true;
-
     await nextTick();
     place();
 };
 
 const hide = () => {
-    clearTimeout(hideTimer);
     open.value = false;
-    pinned.value = false;
-};
-
-const scheduleHide = () => {
-    if (pinned.value) {
-        return;
-    }
-
-    clearTimeout(hideTimer);
-    hideTimer = setTimeout(() => {
-        if (!pinned.value) {
-            open.value = false;
-        }
-    }, 150);
 };
 
 const toggle = () => {
-    if (open.value && pinned.value) {
+    if (open.value) {
         hide();
-
-        return;
+    } else {
+        show();
     }
-
-    pinned.value = true;
-    show();
 };
 
 const onPointerDown = (event) => {
@@ -104,7 +83,6 @@ watch(open, (value) => {
 });
 
 onBeforeUnmount(() => {
-    clearTimeout(hideTimer);
     document.removeEventListener('pointerdown', onPointerDown);
     document.removeEventListener('keydown', onKeydown);
     window.removeEventListener('resize', onViewportChange);
@@ -122,26 +100,31 @@ onBeforeUnmount(() => {
             :aria-expanded="open"
             :aria-describedby="open ? id : undefined"
             @click.stop="toggle"
-            @mouseenter="show"
-            @mouseleave="scheduleHide"
-            @focus="show"
-            @blur="scheduleHide"
         >
             <Info class="h-3.5 w-3.5" aria-hidden="true" />
         </button>
         <Teleport to="body">
-            <span
+            <div
                 v-if="open"
                 :id="id"
                 ref="popover"
-                role="tooltip"
-                class="fixed z-[100] rounded-lg border border-border bg-popover p-3 text-left text-xs font-normal leading-relaxed text-popover-foreground shadow-lg"
+                role="dialog"
+                aria-modal="false"
+                class="fixed z-[100] rounded-xl border border-border bg-popover p-3 text-left text-xs font-normal leading-relaxed text-popover-foreground shadow-xl"
                 :style="{ top: `${position.top}px`, left: `${position.left}px`, width: `${position.width}px` }"
-                @mouseenter="show"
-                @mouseleave="scheduleHide"
             >
-                {{ text }}
-            </span>
+                <div class="flex items-start gap-2">
+                    <p class="min-w-0 flex-1">{{ text }}</p>
+                    <button
+                        type="button"
+                        class="-mr-1 -mt-1 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        :aria-label="$t('common.close')"
+                        @click.stop="hide"
+                    >
+                        <X class="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                </div>
+            </div>
         </Teleport>
     </span>
 </template>

@@ -69,12 +69,15 @@ class AssistantController extends Controller
     public function activate(ActivateAssistantRequest $request, Shop $shop)
     {
         try {
-            $this->provisioner->provision($shop, $request->validated());
+            $bot = $this->provisioner->provision($shop, $request->validated());
+            app(\App\Services\Botisimo\BotisimoClient::class)->setCatalogAi($bot->botisimo_bot_id, true);
+            $bot->update(['catalog_ai_enabled' => true, 'last_error' => null]);
+            \App\Jobs\Botisimo\ReconcileShopCatalog::dispatch($bot->id);
         } catch (BotisimoException $e) {
             return back()->with('error', $e->userMessage());
         }
 
-        return back()->with('success', 'Votre assistant est créé. Connectez maintenant votre WhatsApp Business.');
+        return back()->with('success', 'Votre assistant est créé. Son catalogue est en cours de synchronisation ; connectez maintenant votre WhatsApp Business.');
     }
 
     public function connect(Shop $shop)
@@ -155,7 +158,7 @@ class AssistantController extends Controller
             return back()->with('error', $e->userMessage());
         }
 
-        $bot->update(['catalog_ai_enabled' => true]);
+        $bot->update(['catalog_ai_enabled' => true, 'last_error' => null]);
         ReconcileShopCatalog::dispatch($bot->id);
 
         return back()->with('success', 'Synchronisation du catalogue lancée.');

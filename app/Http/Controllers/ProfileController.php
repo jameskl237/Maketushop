@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
+use App\Support\WhatsAppPhone;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -45,16 +46,21 @@ class ProfileController extends Controller
      */
     public function updatePhone(Request $request): RedirectResponse
     {
-        $request->validate([
-            'phone' => ['required', 'string', 'max:20'],
+        $validated = $request->validate([
+            'phone' => ['required', 'string', 'max:30'],
         ]);
 
+        $phone = WhatsAppPhone::normalize($validated['phone']);
+        if (! WhatsAppPhone::isValid($phone)) {
+            return back()->withErrors(['phone' => __('validation.whatsapp_phone')]);
+        }
+
         $user = $request->user();
-        $user->phone = $request->phone;
+        $user->phone = $phone;
         $user->save();
 
         // Mettre à jour toutes les boutiques de l'utilisateur
-        $user->shops()->update(['phone' => $request->phone]);
+        $user->shops()->update(['phone' => $phone]);
 
         return back()->with('success', 'Numéro de téléphone mis à jour.');
     }
