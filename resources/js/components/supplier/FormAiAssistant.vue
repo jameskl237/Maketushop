@@ -52,6 +52,7 @@ const snapshot = ref(null);
 const addPhotoToMedias = ref(true);
 const photoInput = ref(null);
 const elapsed = ref(0);
+const slow = ref(false); // l'IA met plus de 8 s : Google essaie d'autres modèles
 
 let recording = null;
 let timer = null;
@@ -74,6 +75,8 @@ const isUntouched = (key) => {
 async function ask(mode, file = null) {
     error.value = '';
     status.value = 'analyzing';
+    slow.value = false;
+    const slowTimer = setTimeout(() => { slow.value = true; }, 8000);
 
     const data = new FormData();
     data.append('mode', mode);
@@ -95,6 +98,9 @@ async function ask(mode, file = null) {
     } catch (e) {
         error.value = e.response?.data?.message || t('aiFill.genericError');
         status.value = 'idle';
+    } finally {
+        clearTimeout(slowTimer);
+        slow.value = false;
     }
 }
 
@@ -318,6 +324,7 @@ onBeforeUnmount(() => {
                 <Loader2 class="h-4 w-4 animate-spin" />
                 {{ status === 'converting' ? t('aiFill.preparingAudio') : t('aiFill.analyzing') }}
             </p>
+            <p v-if="status === 'analyzing' && slow" class="text-xs text-muted-foreground">{{ t('aiFill.slow') }}</p>
 
             <p v-if="error" class="text-destructive">{{ error }}</p>
 

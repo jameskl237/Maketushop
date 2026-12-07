@@ -20,6 +20,11 @@ class AiUnavailable extends RuntimeException
         return new self(__('ai.errors.quota'), 429);
     }
 
+    public static function busy(): self
+    {
+        return new self(__('ai.errors.busy'), 503);
+    }
+
     public static function failed(): self
     {
         return new self(__('ai.errors.failed'), 502);
