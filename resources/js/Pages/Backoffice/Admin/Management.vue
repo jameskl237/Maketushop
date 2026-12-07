@@ -33,8 +33,18 @@ const setActiveTab = (tab) => {
     // Optional: update URL without reload to persist tab on refresh
     const url = new URL(window.location);
     url.searchParams.set('tab', tab);
-    window.history.pushState({}, '', url);
+    // replaceState en conservant l'état Inertia : un pushState({}) casse le bouton « Retour ».
+    window.history.replaceState(window.history.state, '', url);
 };
+
+// Les liens de pagination sont générés côté serveur sans l'onglet courant :
+// on l'ajoute pour ne pas revenir sur « Utilisateurs » en changeant de page.
+const paginationLinks = computed(() => (props[activeTab.value]?.links ?? []).map((link) => {
+    if (!link.url) return link;
+    const url = new URL(link.url, window.location.origin);
+    url.searchParams.set('tab', activeTab.value);
+    return { ...link, url: url.toString() };
+}));
 
 const orderStatusLabel = (status) => ({
     pending: t('admin.management.orderPending'),
@@ -437,7 +447,7 @@ const submitForm = (type) => {
 
                 <!-- Pagination -->
                 <div class="mt-4 flex justify-center">
-                    <Pagination :links="props[activeTab].links" />
+                    <Pagination :links="paginationLinks" />
                 </div>
             </div>
 

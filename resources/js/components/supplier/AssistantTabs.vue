@@ -28,7 +28,7 @@ const visibleTabs = computed(() => tabs.filter((tab) => props.connected || !tab.
         class="-mx-4 flex gap-1 overflow-x-auto border-b border-border px-4 [-ms-overflow-style:none] [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden"
         :aria-label="$t('supplier.assistantNav')"
     >
-        <Link
+        <Link prefetch
             v-for="tab in visibleTabs"
             :key="tab.key"
             :href="route(tab.route, shopId)"

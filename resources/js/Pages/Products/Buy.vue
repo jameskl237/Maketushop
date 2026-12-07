@@ -86,15 +86,19 @@ const whatsappUrl = computed(() => {
 
                     <div class="grid gap-3 sm:grid-cols-2">
                         <a
+                            v-if="whatsappPhone"
                             :href="whatsappUrl"
                             target="_blank"
                             rel="noopener noreferrer"
                             class="block"
                         >
-                            <Button class="w-full" :disabled="!whatsappPhone">
+                            <Button class="w-full">
                                 {{ t('productBuy.whatsappBuy') }}
                             </Button>
                         </a>
+                        <Button v-else class="w-full" disabled>
+                            {{ t('productBuy.whatsappBuy') }}
+                        </Button>
 
                         <Button
                             v-if="payOnlineEnabled"

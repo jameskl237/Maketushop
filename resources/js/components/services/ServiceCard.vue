@@ -32,7 +32,7 @@ const onAddToCart = () => {
 
 <template>
     <article class="group flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card transition-shadow duration-200 hover:shadow-lg hover:shadow-black/5 dark:hover:shadow-black/40">
-        <Link :href="route('services.show', { service: service.id })" class="relative block aspect-square overflow-hidden bg-muted">
+        <Link prefetch :href="route('services.show', { service: service.id })" class="relative block aspect-square overflow-hidden bg-muted">
             <img
                 :src="service.main_image || '/images/Maketu1.png'"
                 :alt="service.name"
@@ -56,7 +56,7 @@ const onAddToCart = () => {
                 <FavoriteButton :item-id="service.id" type="service" class="-mr-1 -mt-1 h-7 w-7 shrink-0" />
             </div>
 
-            <Link
+            <Link prefetch
                 :href="route('services.show', { service: service.id })"
                 class="line-clamp-2 min-h-[40px] text-sm font-semibold leading-5 text-foreground hover:text-primary"
             >
@@ -78,7 +78,7 @@ const onAddToCart = () => {
             </p>
 
             <div class="mt-auto pt-2">
-                <Link
+                <Link prefetch
                     v-if="isQuoteOnly"
                     :href="route('services.show', { service: service.id })"
                     class="flex h-9 w-full items-center justify-center gap-1.5 rounded-full bg-primary text-xs font-bold text-white transition hover:bg-primary-hover"
@@ -93,7 +93,7 @@ const onAddToCart = () => {
                     >
                         {{ t('servicesPage.orderButton') }}
                     </button>
-                    <Link
+                    <Link prefetch
                         :href="route('services.buy', { service: service.id })"
                         class="flex h-9 items-center justify-center rounded-full bg-primary text-xs font-bold text-white transition hover:bg-primary-hover"
                     >

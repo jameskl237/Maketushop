@@ -18,8 +18,9 @@ const props = defineProps({
     settings: { type: Object, required: true },
 });
 
-const keywords = ref(props.settings.human_transfer_keywords.join(', '));
 const form = useForm({
+    // Saisi en texte libre (virgules) ; dans le formulaire pour activer « Enregistrer ».
+    keywords: (props.settings.human_transfer_keywords ?? []).join(', '),
     additional_instructions: props.settings.additional_instructions ?? '',
     ai_temperature: props.settings.ai_temperature ?? '',
     tone: props.settings.tone ?? '',
@@ -40,9 +41,9 @@ const showAdvanced = ref(
 );
 
 const save = () => form
-    .transform((data) => ({
+    .transform(({ keywords, ...data }) => ({
         ...data,
-        human_transfer_keywords: keywords.value.split(',').map((word) => word.trim()).filter(Boolean),
+        human_transfer_keywords: keywords.split(',').map((word) => word.trim()).filter(Boolean),
     }))
     .put(route('backoffice.supplier.assistant.settings.update', props.shop.id), { preserveScroll: true });
 
@@ -237,7 +238,7 @@ const destroy = (message) => {
                                     <Label for="set-keywords">{{ $t('supplier.assistant.transferKeywords') }}</Label>
                                     <InfoTooltip :text="$t('supplier.assistant.tipTransferKeywords')" :label="$t('supplier.assistant.tipLabel')" />
                                 </div>
-                                <Input id="set-keywords" v-model="keywords" />
+                                <Input id="set-keywords" v-model="form.keywords" />
                                 <p class="text-xs text-muted-foreground">{{ $t('supplier.assistant.transferKeywordsHelp') }}</p>
                                 <InputError :message="form.errors.human_transfer_keywords" />
                             </div>

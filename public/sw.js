@@ -1,4 +1,4 @@
-const CACHE_NAME = 'maketu-v1';
+const CACHE_NAME = 'maketu-v2';
 const STATIC_ASSETS = ['/', '/manifest.json'];
 
 // Never intercept Vite dev server HMR / module requests
@@ -37,9 +37,11 @@ self.addEventListener('fetch', (event) => {
     // Skip non-http/https (chrome-extension, etc.)
     if (!url.protocol.startsWith('http')) return;
 
-    // Cache-first for static assets (images, fonts, icons)
+    // Cache-first for static assets (images, fonts, icons) and Vite build files:
+    // /build/assets/* carry a content hash in their name, so a cached copy is never stale.
     if (url.pathname.match(/\.(png|jpg|jpeg|svg|webp|ico|woff2?)$/) ||
-        url.pathname.startsWith('/images/')) {
+        url.pathname.startsWith('/images/') ||
+        url.pathname.startsWith('/build/assets/')) {
         event.respondWith(
             caches.match(event.request).then(
                 (cached) => cached || fetch(event.request).then((res) => {
@@ -54,8 +56,11 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // Network-first for pages/API — fallback to cache if offline
+    // Inertia/XHR data requests go straight to the network (no SW overhead).
+    if (event.request.mode !== 'navigate') return;
+
+    // Network-first for full page loads — fallback to cache if offline
     event.respondWith(
-        fetch(event.request).catch(() => caches.match(event.request))
+        fetch(event.request).catch(() => caches.match(event.request).then((cached) => cached || caches.match('/')))
     );
 });

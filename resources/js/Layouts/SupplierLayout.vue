@@ -51,7 +51,7 @@ const toggleMobileSidebar = () => {
                     <h2 v-if="title" class="text-xl font-semibold leading-tight text-foreground sm:text-2xl">{{ title }}</h2>
                     <p v-if="subtitle" class="mt-1 text-sm text-muted-foreground">{{ subtitle }}</p>
                 </div>
-                <Link :href="route('home')">
+                <Link prefetch :href="route('home')">
                     <Button variant="outline" size="sm" class="gap-1.5">
                         <ExternalLink class="h-4 w-4" />
                         <span class="hidden sm:inline">Voir la plateforme</span>
@@ -91,7 +91,7 @@ const toggleMobileSidebar = () => {
                             id="supplier-mobile-sidebar"
                             class="mt-2 space-y-1 border-t border-border pt-3"
                         >
-                            <Link
+                            <Link prefetch
                                 :href="route('backoffice.supplier.dashboard')"
                                 class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-all duration-300"
                                 :class="activeRoute === 'backoffice.supplier.dashboard'
@@ -102,7 +102,7 @@ const toggleMobileSidebar = () => {
                                 <Store class="h-4 w-4" />
                                 {{ $t('common.dashboard') }}
                             </Link>
-                            <Link
+                            <Link prefetch
                                 :href="route('backoffice.supplier.shops.index')"
                                 class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-all duration-300"
                                 :class="activeRoute === 'backoffice.supplier.shops.index'
@@ -113,7 +113,7 @@ const toggleMobileSidebar = () => {
                                 <Store class="h-4 w-4" />
                                 {{ $t('supplier.shops') }}
                             </Link>
-                            <Link
+                            <Link prefetch
                                 :href="route('backoffice.supplier.assistant.index')"
                                 class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-all duration-300"
                                 :class="activeRoute === 'backoffice.supplier.assistant.index'
@@ -124,7 +124,7 @@ const toggleMobileSidebar = () => {
                                 <Bot class="h-4 w-4" />
                                 {{ $t('supplier.assistantNav') }}
                             </Link>
-                            <Link
+                            <Link prefetch
                                 :href="route('backoffice.supplier.orders.index')"
                                 class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-all duration-300"
                                 :class="activeRoute === 'backoffice.supplier.orders.index'
@@ -135,7 +135,7 @@ const toggleMobileSidebar = () => {
                                 <ShoppingCart class="h-4 w-4" />
                                 {{ $t('supplier.orders') }}
                             </Link>
-                            <Link
+                            <Link prefetch
                                 v-if="isVendeur"
                                 :href="route('backoffice.supplier.products.index')"
                                 class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-all duration-300"
@@ -147,7 +147,7 @@ const toggleMobileSidebar = () => {
                                 <Package class="h-4 w-4" />
                                 {{ $t('supplier.products') }}
                             </Link>
-                            <Link
+                            <Link prefetch
                                 v-if="isPrestataire"
                                 :href="route('backoffice.supplier.services.index')"
                                 class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-all duration-300"
@@ -159,7 +159,7 @@ const toggleMobileSidebar = () => {
                                 <Briefcase class="h-4 w-4" />
                                 {{ $t('supplier.services') }}
                             </Link>
-                            <Link
+                            <Link prefetch
                                 v-if="isPrestataire"
                                 :href="route('backoffice.supplier.quote-requests.index')"
                                 class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-all duration-300"

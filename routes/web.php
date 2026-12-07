@@ -241,6 +241,7 @@ Route::middleware(['auth', 'role:supplier'])->prefix('backoffice/supplier')->gro
 
     // Produits
     Route::get('/products', [SupplierController::class, 'products'])->name('backoffice.supplier.products.index');
+    Route::get('/categories', [SupplierController::class, 'categories'])->name('backoffice.supplier.categories.index');
     Route::post('/shops/{shop}/products', [SupplierController::class, 'storeProduct'])->name('backoffice.supplier.shops.products.store');
     Route::get('/shops/{shop}/products/{product}', [SupplierController::class, 'showProduct'])->name('backoffice.supplier.shops.products.show');
     Route::put('/shops/{shop}/products/{product}', [SupplierController::class, 'updateProduct'])->name('backoffice.supplier.shops.products.update');

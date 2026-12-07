@@ -91,14 +91,6 @@ const toggleCategory = (categoryId) => {
     state.categories = state.categories.includes(categoryId) ? [] : [categoryId];
 };
 
-const shareShop = async () => {
-    const url = window.location.href;
-    if (navigator.share) {
-        await navigator.share({ title: props.shop.name, url });
-        return;
-    }
-    await navigator.clipboard?.writeText(url);
-};
 </script>
 
 <template>

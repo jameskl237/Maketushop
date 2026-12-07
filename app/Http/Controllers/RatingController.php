@@ -22,7 +22,7 @@ class RatingController extends Controller
             [
                 'user_id' => $request->user()->id,
                 'rateable_id' => $product->id,
-                'rateable_type' => Product::class,
+                'rateable_type' => $product->getMorphClass(),
             ],
             [
                 'score' => $data['score'],
@@ -44,7 +44,7 @@ class RatingController extends Controller
             [
                 'user_id' => $request->user()->id,
                 'rateable_id' => $shop->id,
-                'rateable_type' => Shop::class,
+                'rateable_type' => $shop->getMorphClass(),
             ],
             [
                 'score' => $data['score'],
@@ -66,7 +66,7 @@ class RatingController extends Controller
             [
                 'user_id' => $request->user()->id,
                 'rateable_id' => $service->id,
-                'rateable_type' => Service::class,
+                'rateable_type' => $service->getMorphClass(),
             ],
             [
                 'score' => $data['score'],

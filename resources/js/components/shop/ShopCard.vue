@@ -63,7 +63,7 @@ const initials = computed(() =>
                         <span class="text-xs font-bold text-shop-muted">{{ shop.products_count || 0 }} produits</span>
                     </div>
 
-                    <Link :href="route('shops.show', { shop: shop.id })">
+                    <Link prefetch :href="route('shops.show', { shop: shop.id })">
                         <Button variant="outline" class="h-9 rounded-full border-border bg-muted px-4 text-sm font-bold text-foreground transition-all group-hover:border-primary group-hover:bg-primary group-hover:text-white">
                             Visiter
                             <ArrowRight class="h-3 w-3" />

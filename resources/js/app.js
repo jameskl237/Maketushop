@@ -1,19 +1,17 @@
 import '../css/app.css';
 import './bootstrap';
 
-import { createInertiaApp } from '@inertiajs/vue3';
+import { createInertiaApp, router, usePage } from '@inertiajs/vue3';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { createPinia } from 'pinia';
-import { createApp, h } from 'vue';
+import { createApp, defineAsyncComponent, h } from 'vue';
 import { ZiggyVue } from '../../vendor/tightenco/ziggy';
-import PhoneVerificationModal from '@/components/PhoneVerificationModal.vue';
 import { initTheme } from '@/composables/useTheme';
-import { initViewTransitions } from '@/composables/useViewTransition';
+import NavigationLoader from '@/components/NavigationLoader.vue';
 import { i18n, getI18nLocale, setI18nLocale } from '@/i18n';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 initTheme();
-initViewTransitions();
 
 // Image en échec : on tente d'abord de réparer l'URL avant d'afficher le visuel
 // MaketuShop. Cas couverts : URL absolue construite avec un autre APP_URL
@@ -54,12 +52,30 @@ document.addEventListener('error', (event) => {
     img.classList.add('object-contain', 'p-4', 'opacity-80');
 }, true);
 
+// Toute modification (POST/PUT/PATCH/DELETE) peut changer ce qu'affichent les
+// pages préchargées au survol : on vide ce cache pour ne jamais montrer de données périmées.
+router.on('finish', (event) => {
+    if ((event.detail.visit.method ?? 'get') !== 'get') {
+        router.flushAll();
+    }
+});
+
 // Register PWA service worker
 if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
         navigator.serviceWorker.register('/sw.js').catch(() => {});
     });
 }
+
+// Chargée seulement si le compte doit renseigner son numéro WhatsApp : évite
+// d'embarquer libphonenumber-js (~100 kB) dans le JS de toutes les pages.
+const PhoneVerificationModal = defineAsyncComponent(() => import('@/components/PhoneVerificationModal.vue'));
+const PhoneVerificationGate = {
+    setup() {
+        const page = usePage();
+        return () => (page.props.auth?.must_set_whatsapp ? h(PhoneVerificationModal) : null);
+    },
+};
 
 createInertiaApp({
     title: (title) => `${title} - ${appName}`,
@@ -70,7 +86,7 @@ createInertiaApp({
         ),
     setup({ el, App, props, plugin }) {
         const pinia = createPinia();
-        const app = createApp({ render: () => [h(App, props), h(PhoneVerificationModal)] })
+        const app = createApp({ render: () => [h(App, props), h(PhoneVerificationGate), h(NavigationLoader)] })
             .use(plugin)
             .use(pinia)
             .use(i18n)
@@ -85,7 +101,26 @@ createInertiaApp({
 
         return app.mount(el);
     },
+    // Barre de progression en haut de page, aux couleurs de la marque.
     progress: {
-        color: '#4B5563',
+        color: '#F43F5E',
+        delay: 150,
+        showSpinner: false,
+    },
+    defaults: {
+        // Transition animée entre pages, déclenchée à l'arrivée de la nouvelle
+        // page (et non au clic) : l'écran n'est plus figé pendant le chargement.
+        visitOptions: (href, options) => {
+            const isPageVisit = (options.method ?? 'get') === 'get'
+                && !options.only?.length
+                && !options.except?.length
+                && !options.preserveState
+                && !options.async;
+            const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+            return isPageVisit && !reduceMotion ? { viewTransition: true } : {};
+        },
+        // Pages préchargées au survol des liens conservées 30 s.
+        prefetch: { cacheFor: '30s' },
     },
 });

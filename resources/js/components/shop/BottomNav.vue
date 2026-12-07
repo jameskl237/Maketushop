@@ -52,7 +52,7 @@ const tabs = computed(() => [
 
                 <!-- FAB central -->
                 <template v-if="tab.primary">
-                    <Link
+                    <Link prefetch
                         :href="tab.href"
                         class="relative -top-5 flex flex-col items-center gap-1"
                     >
@@ -71,7 +71,7 @@ const tabs = computed(() => [
 
                 <!-- Tab normal -->
                 <template v-else>
-                    <Link
+                    <Link prefetch
                         :href="tab.href"
                         class="relative flex flex-col items-center gap-1 transition-transform active:scale-90"
                         :class="isActive(tab.href) ? 'text-foreground' : 'text-shop-light'"

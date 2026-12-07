@@ -70,7 +70,7 @@ const onNavigate = () => emit('navigate');
             <CardContent class="p-3">
                 <nav class="space-y-1" :aria-label="$t('supplier.navigation')">
                     <template v-for="item in navigationItems" :key="item.key">
-                        <Link
+                        <Link prefetch
                             v-if="item.route"
                             :href="route(item.route)"
                             class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-all duration-300"

@@ -90,8 +90,17 @@ const methodIcon = (key) => {
     return Globe;
 };
 
+const processing = ref(false);
+const STEP_ONE_FIELDS = ['first_name', 'last_name', 'delivery_address', 'phone_number'];
+// Erreurs de validation et message flash renvoyés par le checkout.
+const errorMessages = computed(() => {
+    const messages = Object.values(page.props.errors ?? {});
+    const flashError = page.props.flash?.error;
+    return flashError ? [flashError, ...messages] : messages;
+});
+
 const submitPayment = () => {
-    if (!canSubmit.value || currentStep.value !== 2) return;
+    if (processing.value || !canSubmit.value || currentStep.value !== 2) return;
 
     const payload = {
         payment_channel: selectedMethod.value.channel,
@@ -103,11 +112,31 @@ const submitPayment = () => {
             id: item.id,
             quantity: item.quantity,
         }));
-        router.post(route('checkout.cart'), payload);
+        router.post(route('checkout.cart'), payload, {
+            ...visitOptions,
+            // Commande enregistrée : le panier local ne doit plus la reproposer.
+            onSuccess: (successPage) => {
+                if (!Object.keys(successPage.props.errors ?? {}).length && !successPage.props.flash?.error) {
+                    cartStore.clear();
+                }
+            },
+        });
         return;
     }
 
-    router.post(route('checkout.product', { product: props.product.id }), payload);
+    router.post(route('checkout.product', { product: props.product.id }), payload, visitOptions);
+};
+
+const visitOptions = {
+    preserveScroll: true,
+    onStart: () => { processing.value = true; },
+    onFinish: () => { processing.value = false; },
+    onError: (errors) => {
+        // Une erreur sur nom / adresse / téléphone se corrige à l'étape 1.
+        if (Object.keys(errors).some((key) => STEP_ONE_FIELDS.includes(key))) {
+            currentStep.value = 1;
+        }
+    },
 };
 </script>
 
@@ -118,6 +147,9 @@ const submitPayment = () => {
         <ProductsNavbar />
 
         <main class="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+            <div v-if="errorMessages.length" class="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive" role="alert">
+                <p v-for="(message, index) in errorMessages" :key="index">{{ message }}</p>
+            </div>
             <div class="flex items-center justify-between">
                 <Link
                     v-if="currentStep === 1"
@@ -333,7 +365,7 @@ const submitPayment = () => {
 
                             <Button 
                                 class="w-full h-12 text-base font-bold shadow-lg shadow-primary/20 transition-all hover:shadow-primary/30 active:scale-[0.98]" 
-                                :disabled="!canSubmit || (currentStep === 2 && !selectedMethod)" 
+                                :disabled="processing || !canSubmit || (currentStep === 2 && !selectedMethod)" 
                                 @click="currentStep === 1 ? nextStep() : submitPayment()"
                             >
                                 <template v-if="currentStep === 1">

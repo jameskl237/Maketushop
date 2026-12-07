@@ -30,6 +30,10 @@ return [
 
     'context_message_limit' => 10,
 
+    // Longueur maximale d'une réponse de l'IA (1 à 4000). Assez pour lister
+    // plusieurs articles avec prix, liens et moyens de paiement.
+    'ai_max_tokens' => (int) env('BOTISIMO_AI_MAX_TOKENS', 1000),
+
     'human_transfer_keywords' => ['réclamation', 'plainte', 'remboursement', 'conseiller', 'humain'],
 
     'webhook_events' => ['message.received', 'message.status'],

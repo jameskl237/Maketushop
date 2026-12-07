@@ -48,7 +48,7 @@ const navLinks = computed(() => [
         style="view-transition-name: topbar"
     >
         <div class="mx-auto flex h-full max-w-7xl items-center justify-between gap-2 px-3 sm:px-4">
-            <Link href="/" class="group flex min-w-0 shrink items-center gap-1.5">
+            <Link prefetch href="/" class="group flex min-w-0 shrink items-center gap-1.5">
                 <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary text-white shadow-sm transition-transform group-active:scale-95">
                     <span class="font-display text-sm font-black">M</span>
                 </div>
@@ -58,7 +58,7 @@ const navLinks = computed(() => [
             </Link>
 
             <div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
-                <Link
+                <Link prefetch
                     :href="user ? route('dashboard') : route('register')"
                     class="flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-primary/10 px-2.5 text-xs font-bold text-primary transition hover:bg-primary/20 active:scale-95 sm:px-3"
                 >
@@ -67,7 +67,7 @@ const navLinks = computed(() => [
                 </Link>
                 <LanguageSwitcher />
                 <ThemeToggle :floating="false" class="h-9 w-9 shrink-0 rounded-xl" />
-                <Link :href="route('cart.index')" class="relative hidden h-9 w-9 items-center justify-center rounded-xl bg-primary text-white sm:flex">
+                <Link prefetch :href="route('cart.index')" class="relative hidden h-9 w-9 items-center justify-center rounded-xl bg-primary text-white sm:flex">
                     <ShoppingCart class="h-4 w-4" />
                     <span
                         v-if="cartItemsCount"
@@ -83,7 +83,7 @@ const navLinks = computed(() => [
         <!-- Rangée principale -->
         <div class="bg-header">
             <div class="mx-auto flex h-16 max-w-[1500px] items-center gap-4 px-6">
-                <Link href="/" class="flex shrink-0 items-center gap-2 rounded-lg px-1 py-1 outline-none ring-white/60 focus-visible:ring-2">
+                <Link prefetch href="/" class="flex shrink-0 items-center gap-2 rounded-lg px-1 py-1 outline-none ring-white/60 focus-visible:ring-2">
                     <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-primary shadow-sm">
                         <span class="font-display text-base font-black">M</span>
                     </div>
@@ -135,7 +135,7 @@ const navLinks = computed(() => [
                     <LanguageSwitcher class="[&_button]:border-white/20 [&_button]:bg-transparent [&_button]:text-white" />
                     <ThemeToggle :floating="false" class="h-10 w-10 rounded-lg border-white/20 bg-transparent text-white hover:bg-white/10 hover:text-white" />
 
-                    <Link
+                    <Link prefetch
                         :href="user ? route('dashboard') : route('login')"
                         class="rounded-lg border border-transparent px-2.5 py-1.5 leading-tight hover:border-white/40"
                     >
@@ -147,7 +147,7 @@ const navLinks = computed(() => [
                         </p>
                     </Link>
 
-                    <Link
+                    <Link prefetch
                         :href="user ? route('orders.index') : route('login')"
                         class="rounded-lg border border-transparent px-2.5 py-1.5 leading-tight hover:border-white/40"
                     >
@@ -155,7 +155,7 @@ const navLinks = computed(() => [
                         <p class="text-sm font-bold">{{ t('shopChrome.header.orders') }}</p>
                     </Link>
 
-                    <Link
+                    <Link prefetch
                         :href="route('cart.index')"
                         class="relative flex items-end gap-1.5 rounded-lg border border-transparent px-2.5 py-1.5 hover:border-white/40"
                     >
@@ -172,13 +172,13 @@ const navLinks = computed(() => [
         <!-- Rangée navigation -->
         <nav class="bg-header-2">
             <div class="mx-auto flex h-10 max-w-[1500px] items-center gap-1 overflow-hidden px-6 text-sm">
-                <Link
+                <Link prefetch
                     href="/products"
                     class="flex shrink-0 items-center gap-1.5 rounded-md border border-transparent px-2.5 py-1 font-bold hover:border-white/40"
                 >
                     <Menu class="h-4 w-4" /> {{ t('shopChrome.header.allCategories') }}
                 </Link>
-                <Link
+                <Link prefetch
                     v-for="link in navLinks"
                     :key="link.href"
                     :href="link.href"
@@ -186,14 +186,14 @@ const navLinks = computed(() => [
                     :class="isActive(link.href) ? 'border-white/40' : 'border-transparent'"
                 >{{ link.label }}</Link>
                 <span class="mx-1 h-4 w-px shrink-0 bg-white/20" />
-                <Link
+                <Link prefetch
                     v-for="cat in quickCategories"
                     :key="cat.id"
                     :href="route('products.index', { categories: [cat.id] })"
                     class="shrink-0 truncate rounded-md border border-transparent px-2.5 py-1 text-white/85 hover:border-white/40 hover:text-white"
                 >{{ cat.name }}</Link>
 
-                <Link
+                <Link prefetch
                     :href="isBackofficeUser ? route('dashboard') : route('register')"
                     class="ml-auto flex shrink-0 items-center gap-1.5 rounded-md border border-transparent px-2.5 py-1 font-bold text-orange hover:border-white/40"
                 >

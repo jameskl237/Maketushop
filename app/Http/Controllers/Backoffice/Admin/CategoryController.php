@@ -30,9 +30,8 @@ class CategoryController extends Controller
 
     public function show(Category $category)
     {
-        return Inertia::render('Backoffice/Admin/Categories/Show', [
-            'category' => $category,
-        ]);
+        // Pas de page de détail dédiée : on renvoie vers l'onglet de gestion.
+        return redirect()->route('backoffice.admin.management', ['tab' => 'categories']);
     }
 
     public function update(Request $request, Category $category)

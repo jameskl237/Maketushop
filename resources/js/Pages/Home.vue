@@ -98,7 +98,7 @@ const goCategory = (id) => router.visit(route('products.index', { categories: [i
                                     </h2>
                                     <div class="mt-3 flex items-center gap-3 lg:mt-5">
                                         <span class="text-xl font-black text-white lg:text-2xl">{{ fmt(slide.price) }}</span>
-                                        <Link
+                                        <Link prefetch
                                             :href="route('products.show', { product: slide.id })"
                                             class="flex items-center gap-1.5 rounded-full bg-primary px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-primary-hover active:scale-95"
                                         >
@@ -158,13 +158,13 @@ const goCategory = (id) => router.visit(route('products.index', { categories: [i
                                 <p class="mt-1.5 line-clamp-1 text-xs font-medium text-shop-muted group-hover:text-primary">{{ cat.name }}</p>
                             </button>
                         </div>
-                        <Link :href="route('products.index')" class="mt-3 text-sm font-semibold text-primary hover:underline">Voir toutes les catégories</Link>
+                        <Link prefetch :href="route('products.index')" class="mt-3 text-sm font-semibold text-primary hover:underline">Voir toutes les catégories</Link>
                     </div>
 
                     <div class="flex flex-col rounded-xl border border-border bg-card p-5 shadow-sm">
                         <h3 class="mb-3 font-display text-lg font-extrabold">Nouveautés de la semaine</h3>
                         <div class="grid flex-1 grid-cols-2 gap-3">
-                            <Link
+                            <Link prefetch
                                 v-for="product in newArrivalList.slice(0, 4)"
                                 :key="product.id"
                                 :href="route('products.show', { product: product.id })"
@@ -176,14 +176,14 @@ const goCategory = (id) => router.visit(route('products.index', { categories: [i
                                 <p class="mt-1.5 line-clamp-1 text-xs font-medium text-shop-muted group-hover:text-primary">{{ product.name }}</p>
                             </Link>
                         </div>
-                        <Link :href="route('products.index', { sort: 'newest' })" class="mt-3 text-sm font-semibold text-primary hover:underline">Découvrir les nouveautés</Link>
+                        <Link prefetch :href="route('products.index', { sort: 'newest' })" class="mt-3 text-sm font-semibold text-primary hover:underline">Découvrir les nouveautés</Link>
                     </div>
 
                     <div class="flex flex-col rounded-xl border border-border bg-card p-5 shadow-sm">
                         <h3 class="mb-3 font-display text-lg font-extrabold">Boutiques à découvrir</h3>
                         <ul class="flex-1 space-y-2.5">
                             <li v-for="shop in shopList.slice(0, 4)" :key="shop.id">
-                                <Link :href="route('shops.show', { shop: shop.id })" class="group flex items-center gap-3 rounded-lg p-1.5 hover:bg-muted">
+                                <Link prefetch :href="route('shops.show', { shop: shop.id })" class="group flex items-center gap-3 rounded-lg p-1.5 hover:bg-muted">
                                     <span class="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-primary/10">
                                         <img v-if="shop.logo" :src="shop.logo" :alt="shop.name" class="h-full w-full object-cover" />
                                         <span v-else class="font-display text-base font-black text-primary">{{ shop.name?.[0] }}</span>
@@ -195,7 +195,7 @@ const goCategory = (id) => router.visit(route('products.index', { categories: [i
                                 </Link>
                             </li>
                         </ul>
-                        <Link :href="route('shops.index')" class="mt-3 text-sm font-semibold text-primary hover:underline">Toutes les boutiques</Link>
+                        <Link prefetch :href="route('shops.index')" class="mt-3 text-sm font-semibold text-primary hover:underline">Toutes les boutiques</Link>
                     </div>
 
                     <div class="flex flex-col justify-between rounded-xl bg-gradient-to-br from-primary to-orange p-6 text-white shadow-sm">
@@ -205,8 +205,8 @@ const goCategory = (id) => router.visit(route('products.index', { categories: [i
                             <p class="mt-2 text-sm text-white/90">Ouvrez votre boutique en quelques minutes et touchez des milliers de clients au Cameroun. Paiement Mobile Money sécurisé.</p>
                         </div>
                         <div class="mt-5 flex flex-col gap-2">
-                            <Link :href="route('register')" class="rounded-full bg-white py-2.5 text-center text-sm font-bold text-primary transition hover:bg-white/90">Créer ma boutique</Link>
-                            <Link :href="route('services.index')" class="rounded-full border border-white/60 py-2.5 text-center text-sm font-bold text-white transition hover:bg-white/10">
+                            <Link prefetch :href="route('register')" class="rounded-full bg-white py-2.5 text-center text-sm font-bold text-primary transition hover:bg-white/90">Créer ma boutique</Link>
+                            <Link prefetch :href="route('services.index')" class="rounded-full border border-white/60 py-2.5 text-center text-sm font-bold text-white transition hover:bg-white/10">
                                 <Briefcase class="mr-1 inline h-4 w-4" /> Trouver un prestataire
                             </Link>
                         </div>
@@ -216,7 +216,7 @@ const goCategory = (id) => router.visit(route('products.index', { categories: [i
                 <!-- ═══════════ MOBILE : accès principaux ═══════════ -->
                 <section class="px-4 pt-4 lg:hidden">
                     <div class="grid grid-cols-2 gap-3">
-                        <Link
+                        <Link prefetch
                             :href="route('products.index')"
                             class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-primary to-primary-hover p-4 text-white shadow-lg shadow-primary/20 transition-transform active:scale-[0.98]"
                         >
@@ -224,7 +224,7 @@ const goCategory = (id) => router.visit(route('products.index', { categories: [i
                             <p class="mt-3 font-display text-base font-extrabold">Produits</p>
                             <p class="text-xs text-white/90">Achetez près de chez vous</p>
                         </Link>
-                        <Link
+                        <Link prefetch
                             :href="route('services.index')"
                             class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-orange to-amber-500 p-4 text-white shadow-lg shadow-orange/20 transition-transform active:scale-[0.98]"
                         >
@@ -280,7 +280,7 @@ const goCategory = (id) => router.visit(route('products.index', { categories: [i
                 <section v-if="shopList.length" class="pb-4 pt-6 lg:mt-6 lg:rounded-xl lg:border lg:border-border lg:bg-card lg:p-5">
                     <SectionTitle :icon="Store" title="Boutiques" :href="route('shops.index')" />
                     <div class="no-scrollbar flex gap-3 overflow-x-auto px-4 pb-1 lg:grid lg:grid-cols-4 lg:gap-4 lg:overflow-visible lg:px-0 xl:grid-cols-6">
-                        <Link
+                        <Link prefetch
                             v-for="shop in shopList"
                             :key="shop.id"
                             :href="route('shops.show', { shop: shop.id })"

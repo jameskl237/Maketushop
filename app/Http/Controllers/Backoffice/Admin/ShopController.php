@@ -34,9 +34,8 @@ class ShopController extends Controller
 
     public function show(Shop $shop)
     {
-        return Inertia::render('Backoffice/Admin/Shops/Show', [
-            'shop' => $shop,
-        ]);
+        // Pas de page de détail dédiée : on renvoie vers l'onglet de gestion.
+        return redirect()->route('backoffice.admin.management', ['tab' => 'shops']);
     }
 
     public function update(Request $request, Shop $shop)

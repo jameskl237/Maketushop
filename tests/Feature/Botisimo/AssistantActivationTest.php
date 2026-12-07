@@ -67,6 +67,8 @@ class AssistantActivationTest extends TestCase
             'botisimo.test/v1/bots' => Http::response(['id' => 'bot-1'], 201),
             'botisimo.test/v1/bots/bot-1' => Http::response(['ok' => true]),
             'botisimo.test/v1/webhooks' => Http::response(['secret' => 'whsec_abc'], 201),
+            // Activation du catalogue IA et réconciliation lancées après la création.
+            'botisimo.test/v1/catalog*' => Http::response(['products' => []]),
         ]);
     }
 
@@ -96,8 +98,12 @@ class AssistantActivationTest extends TestCase
 
         Http::assertSent(fn (Request $r) => $r->method() === 'POST' && $r->url() === 'https://botisimo.test/v1/bots'
             && $r['name'] === 'Chez Awa' && $r['ai_model'] === config('botisimo.default_model'));
-        Http::assertSent(fn (Request $r) => $r->method() === 'PUT' && $r['enable_human_transfer'] === true
-            && $r['enable_context_memory'] === true);
+        Http::assertSent(fn (Request $r) => $r->method() === 'PUT' && str_ends_with($r->url(), '/v1/bots/bot-1')
+            && $r['enable_human_transfer'] === true && $r['enable_context_memory'] === true
+            && $r['ai_max_tokens'] === config('botisimo.ai_max_tokens'));
+        Http::assertSent(fn (Request $r) => $r->method() === 'PUT' && str_ends_with($r->url(), '/v1/catalog/bot-1/ai')
+            && $r['enabled'] === true);
+        $this->assertTrue($bot->catalog_ai_enabled);
         Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/v1/webhooks')
             && $r['url'] === "https://maketu.test/webhooks/botisimo/{$bot->id}"
             && $r['events'] === ['message.received', 'message.status']);
@@ -109,6 +115,8 @@ class AssistantActivationTest extends TestCase
             'botisimo.test/v1/bots' => Http::response(['id' => 'bot-1'], 201),
             'botisimo.test/v1/bots/bot-1' => Http::response([]),
             'botisimo.test/v1/webhooks' => Http::sequence()->push(['error' => 'x'], 500)->push(['secret' => 's2'], 201),
+            // Activation du catalogue IA et réconciliation lancées après la création.
+            'botisimo.test/v1/catalog*' => Http::response(['products' => []]),
         ]);
         $vendor = $this->vendor();
         $shop = $this->shop($vendor);
@@ -122,7 +130,8 @@ class AssistantActivationTest extends TestCase
 
         $this->assertTrue($shop->fresh()->bot->isProvisioned());
         $this->assertNull($shop->fresh()->bot->last_error);
-        Http::assertSentCount(5);
+        $this->assertSame(5, collect(Http::recorded())
+            ->reject(fn ($pair) => str_contains($pair[0]->url(), '/v1/catalog'))->count());
         $this->assertSame(1, collect(Http::recorded())
             ->filter(fn ($pair) => $pair[0]->method() === 'POST' && str_ends_with($pair[0]->url(), '/v1/bots'))->count());
     }
@@ -133,6 +142,8 @@ class AssistantActivationTest extends TestCase
             'botisimo.test/v1/bots/bot-1' => Http::response([]),
             'botisimo.test/v1/webhooks/bot-1' => Http::response([]),
             'botisimo.test/v1/webhooks' => Http::sequence()->push(['error' => 'exists'], 409)->push(['secret' => 'new'], 201),
+            // Activation du catalogue IA et réconciliation lancées après la création.
+            'botisimo.test/v1/catalog*' => Http::response(['products' => []]),
         ]);
         $vendor = $this->vendor();
         $shop = $this->shop($vendor);

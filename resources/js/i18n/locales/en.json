@@ -15,7 +15,8 @@
         "delete": "Delete",
         "description": "Description",
         "deleteConfirmTitle": "Confirm deletion",
-        "deleteConfirmMessage": "Are you sure you want to delete this item? This action cannot be undone."
+        "deleteConfirmMessage": "Are you sure you want to delete this item? This action cannot be undone.",
+        "loadingPage": "Loading page…"
     },
     "shopChrome": {
         "sellCta": "I want to sell",

@@ -121,7 +121,7 @@ class User extends Authenticatable
     public function favoriteProductIds(): array
     {
         return $this->favorites()
-            ->where('favoritable_type', Product::class)
+            ->where('favoritable_type', (new Product)->getMorphClass())
             ->pluck('favoritable_id')
             ->all();
     }
@@ -134,7 +134,7 @@ class User extends Authenticatable
     public function favoriteServiceIds(): array
     {
         return $this->favorites()
-            ->where('favoritable_type', Service::class)
+            ->where('favoritable_type', (new Service)->getMorphClass())
             ->pluck('favoritable_id')
             ->all();
     }

@@ -85,7 +85,7 @@ class ProductController extends Controller
         $query = Product::query()
             ->with([
                 'category:id,name,slug',
-                'shop:id,name,city,phone,logo,user_id',
+                'shop' => fn ($q) => $q->select(['id', 'name', 'city', 'phone', 'logo', 'user_id'])->withRatingStats(),
                 'shop.user:id,phone',
                 'medias:id,product_id,url,type,is_principal',
             ])
@@ -176,17 +176,20 @@ class ProductController extends Controller
 
     public function shopShow(Request $request, Shop $shop): Response
     {
-        $shop->loadCount('products');
+        $shop->loadCount('products')
+            ->loadAvg('ratings as average_rating', 'score')
+            ->loadCount('ratings as ratings_count');
 
         $query = Product::query()
             ->where('shop_id', $shop->id)
             ->with([
                 'category:id,name,slug',
-                'shop:id,name,city,phone,logo,user_id',
+                'shop' => fn ($q) => $q->select(['id', 'name', 'city', 'phone', 'logo', 'user_id'])->withRatingStats(),
                 'shop.user:id,phone',
                 'medias:id,product_id,url,type,is_principal',
             ])
-            ->withCount('orders as sold_count');
+            ->withCount('orders as sold_count')
+            ->withRatingStats();
 
         if ($search = trim((string) $request->input('search', ''))) {
             $query->where(function ($q) use ($search): void {
@@ -237,7 +240,7 @@ class ProductController extends Controller
             ->where('is_active', true)
             ->with([
                 'category:id,name,slug',
-                'shop:id,name,city,phone,logo,user_id',
+                'shop' => fn ($q) => $q->select(['id', 'name', 'city', 'phone', 'logo', 'user_id'])->withRatingStats(),
                 'shop.user:id,phone',
                 'medias:id,service_id,url,type,is_principal',
             ])
@@ -343,7 +346,7 @@ class ProductController extends Controller
     {
         $product->load([
             'category:id,name,slug',
-            'shop:id,name,city,phone,logo,user_id',
+            'shop' => fn ($q) => $q->select(['id', 'name', 'city', 'phone', 'logo', 'user_id'])->withRatingStats(),
             'shop.user:id,name,phone',
             'medias:id,product_id,url,type,is_principal',
             'ratings' => fn ($q) => $q->with('user:id,name')->latest(),
@@ -357,11 +360,12 @@ class ProductController extends Controller
             ->whereKeyNot($product->id)
             ->with([
                 'category:id,name,slug',
-                'shop:id,name,city,phone,logo,user_id',
+                'shop' => fn ($q) => $q->select(['id', 'name', 'city', 'phone', 'logo', 'user_id'])->withRatingStats(),
                 'shop.user:id,phone',
                 'medias:id,product_id,url,type,is_principal',
             ])
             ->withCount('orders as sold_count')
+            ->withRatingStats()
             ->latest()
             ->limit(8)
             ->get()
@@ -412,10 +416,12 @@ class ProductController extends Controller
     {
         $product->load([
             'category:id,name,slug',
-            'shop:id,name,city,phone,logo,user_id',
+            'shop' => fn ($q) => $q->select(['id', 'name', 'city', 'phone', 'logo', 'user_id'])->withRatingStats(),
             'shop.user:id,name,phone',
             'medias:id,product_id,url,type,is_principal',
-        ])->loadCount('orders as sold_count');
+        ])->loadCount('orders as sold_count')
+            ->loadAvg('ratings as average_rating', 'score')
+            ->loadCount('ratings as ratings_count');
 
         return Inertia::render('Products/Buy', [
             'product' => $this->transformProduct($product, true),

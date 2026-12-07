@@ -146,7 +146,7 @@ class ServiceModuleTest extends TestCase
 
         $this->assertDatabaseHas('favorites', [
             'user_id' => $client->id,
-            'favoritable_type' => Service::class,
+            'favoritable_type' => 'service',
             'favoritable_id' => $service->id,
         ]);
     }
@@ -188,7 +188,7 @@ class ServiceModuleTest extends TestCase
 
         $this->assertDatabaseHas('ratings', [
             'user_id' => $client->id,
-            'rateable_type' => \App\Models\Shop::class,
+            'rateable_type' => 'shop',
             'rateable_id' => $shop->id,
             'score' => 5,
         ]);
@@ -211,7 +211,7 @@ class ServiceModuleTest extends TestCase
 
         $this->assertDatabaseHas('ratings', [
             'user_id' => $client->id,
-            'rateable_type' => Service::class,
+            'rateable_type' => 'service',
             'rateable_id' => $service->id,
             'score' => 4,
         ]);
@@ -241,7 +241,7 @@ class ServiceModuleTest extends TestCase
         // un favori service
         Favorite::create([
             'user_id' => $client->id,
-            'favoritable_type' => Service::class,
+            'favoritable_type' => 'service',
             'favoritable_id' => $service->id,
         ]);
         // un devis envoyé

@@ -36,9 +36,8 @@ class ProductController extends Controller
 
     public function show(Product $product)
     {
-        return Inertia::render('Backoffice/Admin/Products/Show', [
-            'product' => $product,
-        ]);
+        // Pas de page de détail dédiée : on renvoie vers l'onglet de gestion.
+        return redirect()->route('backoffice.admin.management', ['tab' => 'products']);
     }
 
     public function update(Request $request, Product $product)

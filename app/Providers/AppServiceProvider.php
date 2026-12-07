@@ -11,6 +11,7 @@ use App\Models\ShopSubscription;
 use App\Models\User;
 use App\Observers\CatalogObserver;
 use App\Observers\MediaObserver;
+use App\Observers\ShopAssistantObserver;
 use App\Observers\ShopBotOwnerObserver;
 use App\Services\Botisimo\BotisimoClient;
 use App\Services\Channels\ChannelProvider;
@@ -55,7 +56,7 @@ class AppServiceProvider extends ServiceProvider
         Product::observe(CatalogObserver::class);
         Service::observe(CatalogObserver::class);
         Media::observe(MediaObserver::class);
-        Shop::observe(ShopBotOwnerObserver::class);
+        Shop::observe([ShopBotOwnerObserver::class, ShopAssistantObserver::class]);
         User::observe(ShopBotOwnerObserver::class);
 
         RateLimiter::for('botisimo-background', fn () => Limit::perMinute(

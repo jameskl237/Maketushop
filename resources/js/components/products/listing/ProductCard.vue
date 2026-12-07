@@ -24,7 +24,7 @@ const productUrl = computed(() => route('products.show', { product: props.produc
 
 <template>
     <article class="group flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card transition-shadow duration-200 hover:shadow-lg hover:shadow-black/5 dark:hover:shadow-black/40">
-        <Link :href="productUrl" class="relative block aspect-square overflow-hidden bg-muted">
+        <Link prefetch :href="productUrl" class="relative block aspect-square overflow-hidden bg-muted">
             <img
                 :src="product.main_image || '/images/Maketu1.png'"
                 :alt="product.name"
@@ -46,7 +46,7 @@ const productUrl = computed(() => route('products.show', { product: props.produc
                 <FavoriteButton :product-id="product.id" class="-mr-1 -mt-1 h-7 w-7 shrink-0" />
             </div>
 
-            <Link
+            <Link prefetch
                 :href="productUrl"
                 class="line-clamp-2 min-h-[40px] text-sm font-semibold leading-5 text-foreground hover:text-primary"
             >
@@ -85,7 +85,7 @@ const productUrl = computed(() => route('products.show', { product: props.produc
                     <ShoppingCart class="h-4 w-4" />
                     {{ t('productCard.cart') }}
                 </button>
-                <Link
+                <Link prefetch
                     :href="route('products.buy', { product: product.id })"
                     class="flex h-9 items-center justify-center rounded-full bg-primary text-xs font-bold text-white transition hover:bg-primary-hover"
                     :class="!inStock ? 'pointer-events-none opacity-50' : ''"

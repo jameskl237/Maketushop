@@ -15,7 +15,7 @@ class HomeController extends Controller
         // Hero slider: featured / newest products with images
         $heroProducts = Product::query()
             ->with(['medias:id,product_id,url,type,is_principal', 'shop:id,name', 'category:id,name'])
-            ->withAvg('ratings as average_rating', 'score')
+            ->withRatingStats()
             ->whereHas('medias', fn ($q) => $q->where('type', 'image'))
             ->latest()
             ->limit(6)
@@ -31,8 +31,7 @@ class HomeController extends Controller
         // New arrivals (last 14 days)
         $newArrivals = Product::query()
             ->with(['medias:id,product_id,url,type,is_principal', 'shop:id,name', 'category:id,name'])
-            ->withAvg('ratings as average_rating', 'score')
-            ->withCount('ratings as ratings_count')
+            ->withRatingStats()
             ->where('created_at', '>=', now()->subDays(14))
             ->latest()
             ->limit(8)
@@ -51,15 +50,13 @@ class HomeController extends Controller
             ->map(fn (Product $p) => $this->miniProduct($p));
 
         // Top shops
+        // Filtré et limité en SQL : ne charge plus toutes les boutiques en mémoire.
         $shops = Shop::query()
+            ->has('products')
             ->withCount('products')
             ->latest()
+            ->limit(6)
             ->get(['id', 'name', 'description', 'city', 'logo'])
-            ->filter(fn (Shop $s) => $s->products_count > 0)
-            // values() : après filter() les clés ont des trous, et Laravel enverrait
-            // un objet {"1": …} au lieu d'un tableau → l'accueil plantait côté Vue.
-            ->values()
-            ->take(6)
             ->map(fn (Shop $s) => [
                 'id'             => $s->id,
                 'name'           => $s->name,

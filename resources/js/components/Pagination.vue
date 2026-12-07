@@ -13,7 +13,7 @@ defineProps({
                 <div v-if="link.url === null"
                      class="mr-1 mb-1 px-4 py-3 text-sm leading-4 text-muted-foreground border rounded"
                      v-html="link.label" />
-                <Link v-else
+                <Link prefetch v-else
                       class="mr-1 mb-1 px-4 py-3 text-sm leading-4 border rounded hover:bg-muted focus:border-primary focus:text-primary"
                       :class="{ 'bg-primary text-primary-foreground': link.active }"
                       :href="link.url"

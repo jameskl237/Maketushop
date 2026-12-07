@@ -58,5 +58,8 @@ class ReconcileShopCatalog implements ShouldQueue
 
         $synchronizer->queueChanges($bot);
         $bot->update(['last_synced_at' => now()]);
+
+        // Moyens de paiement ou infos boutique ont pu changer depuis l'activation.
+        RefreshAssistantInstructions::dispatch($bot->id);
     }
 }

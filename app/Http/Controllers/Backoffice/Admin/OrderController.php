@@ -17,9 +17,8 @@ class OrderController extends Controller
 
     public function show(Order $order)
     {
-        return Inertia::render('Backoffice/Admin/Orders/Show', [
-            'order' => $order->load(['user', 'products']),
-        ]);
+        // Pas de page de détail dédiée : on renvoie vers l'onglet de gestion.
+        return redirect()->route('backoffice.admin.management', ['tab' => 'orders']);
     }
 
     public function destroy(Order $order)

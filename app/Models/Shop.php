@@ -82,13 +82,31 @@ class Shop extends Model
         return $this->morphMany(Rating::class, 'rateable');
     }
 
-    public function getAverageRatingAttribute(): float
+    /**
+     * Valeur déjà chargée par withAvg('ratings as average_rating') si présente :
+     * évite une requête par élément dans les listes (N+1).
+     */
+    public function getAverageRatingAttribute($value): float
     {
-        return round($this->ratings()->avg('score') ?? 0, 1);
+        if (! array_key_exists('average_rating', $this->attributes)) {
+            $value = $this->ratings()->avg('score');
+        }
+
+        return round((float) ($value ?? 0), 1);
     }
 
-    public function getRatingsCountAttribute(): int
+    /** Idem avec withCount('ratings as ratings_count'). */
+    public function getRatingsCountAttribute($value): int
     {
-        return $this->ratings()->count();
+        return array_key_exists('ratings_count', $this->attributes)
+            ? (int) $value
+            : $this->ratings()->count();
+    }
+
+    /** Charge note moyenne et nombre d'avis en une seule requête. */
+    public function scopeWithRatingStats($query)
+    {
+        return $query->withAvg('ratings as average_rating', 'score')
+            ->withCount('ratings as ratings_count');
     }
 }

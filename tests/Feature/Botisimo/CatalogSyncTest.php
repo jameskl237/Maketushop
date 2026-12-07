@@ -96,12 +96,16 @@ class CatalogSyncTest extends TestCase
         $this->assertSame('Pagne', $payload['name']);
         $this->assertSame(1500.0, $payload['price']);
         $this->assertSame('XAF', $payload['currency']);
-        $this->assertSame('Tissu & wax', $payload['description']);
+        $this->assertStringEndsWith('Tissu & wax', $payload['description']);
+        // L'IA connaît la promo et le stock affichés sur le site.
+        $this->assertStringContainsString('Promotion : -25 % (ancien prix 2 000 FCFA)', $payload['description']);
+        $this->assertStringContainsString('Quantité disponible : 5', $payload['description']);
         $this->assertSame('Mode', $payload['category']);
         $this->assertSame('product', $payload['type']);
         $this->assertTrue($payload['is_ad']);
         $this->assertSame('https://maketu.test/storage/products/a.jpg', $payload['image_url']);
-        $this->assertSame("https://maketu.test/products/{$product->id}", $payload['payment_link']);
+        // Page d'achat : WhatsApp ou paiement sur la plateforme.
+        $this->assertSame("https://maketu.test/products/{$product->id}/buy", $payload['payment_link']);
     }
 
     public function test_product_with_no_quantity_is_out_of_stock_like_on_the_site(): void
@@ -123,6 +127,32 @@ class CatalogSyncTest extends TestCase
         $this->assertSame('service', $payload['type']);
         $this->assertFalse($payload['active']);
         $this->assertArrayNotHasKey('price', $payload);
+        $this->assertStringContainsString('sur devis', $payload['description']);
+        // Un service sur devis renvoie vers sa page, où se trouve la demande de devis.
+        $this->assertSame("https://maketu.test/services/{$service->id}", $payload['payment_link']);
+    }
+
+    public function test_quote_only_service_hides_its_indicative_price(): void
+    {
+        $service = Service::create([
+            'code' => 'S2', 'title' => 'Plomberie', 'quote_only' => true, 'price' => 5000, 'is_active' => true,
+            'shop_id' => $this->shop->id, 'user_id' => $this->vendor->id,
+        ]);
+
+        $this->assertArrayNotHasKey('price', app(CatalogMapper::class)->map($service, false));
+    }
+
+    public function test_priced_service_links_to_its_order_page(): void
+    {
+        $service = Service::create([
+            'code' => 'S3', 'title' => 'Coiffure', 'quote_only' => false, 'price' => 3000, 'is_active' => true,
+            'shop_id' => $this->shop->id, 'user_id' => $this->vendor->id,
+        ]);
+
+        $payload = app(CatalogMapper::class)->map($service, false);
+
+        $this->assertSame(3000.0, $payload['price']);
+        $this->assertSame("https://maketu.test/services/{$service->id}/buy", $payload['payment_link']);
     }
 
     public function test_absolute_url_helper(): void

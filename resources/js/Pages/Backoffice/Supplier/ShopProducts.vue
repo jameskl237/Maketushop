@@ -117,7 +117,9 @@ const loadCategories = async () => {
     categoriesLoading.value = true;
     try {
         const { data } = await axios.get(route('backoffice.supplier.categories.index'));
-        availableCategories.value = data.categories ?? [];
+        availableCategories.value = data.categories ?? availableCategories.value;
+    } catch {
+        // On garde les catégories déjà fournies par la page.
     } finally {
         categoriesLoading.value = false;
     }

@@ -46,14 +46,14 @@ class PaymentCallbackController extends Controller
 
         if ($payable instanceof ShopSubscription) {
             if ($payment->isSuccess()) {
-                return redirect()->route('subscriptions.index')
+                return redirect()->route('backoffice.supplier.subscriptions.index')
                     ->with('success', 'Abonnement Standard activé avec succès !');
             }
             if ($payment->isPending()) {
-                return redirect()->route('subscriptions.index')
+                return redirect()->route('backoffice.supplier.subscriptions.index')
                     ->with('message', 'Paiement en cours de confirmation. L\'abonnement sera activé dès réception de la confirmation CinetPay.');
             }
-            return redirect()->route('subscriptions.index')
+            return redirect()->route('backoffice.supplier.subscriptions.index')
                 ->with('error', 'Le paiement de l\'abonnement a échoué.');
         }
 

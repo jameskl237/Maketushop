@@ -101,6 +101,7 @@ class AssistantProvisioner
         return array_filter([
             'ai_instructions' => $bot->ai_instructions,
             'ai_temperature' => $bot->ai_temperature,
+            'ai_max_tokens' => (int) config('botisimo.ai_max_tokens'),
             'welcome_message_enabled' => $bot->welcome_message_enabled,
             'welcome_message' => $bot->welcome_message,
             'away_message_enabled' => $bot->away_message_enabled,

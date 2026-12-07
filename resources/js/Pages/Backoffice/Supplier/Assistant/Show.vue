@@ -38,7 +38,10 @@ const provisioned = computed(() => !!props.bot?.provisioned);
 const connected = computed(() => !!props.bot?.connected);
 const active = computed(() => props.bot?.status === 'active');
 const needsFinalize = computed(() => connected.value && !active.value && props.bot?.status !== 'inactive');
-const whatsappLink = computed(() => `https://wa.me/${(props.bot?.whatsapp_phone_number ?? '').replace(/\D/g, '')}`);
+const whatsappLink = computed(() => {
+    const digits = String(props.bot?.whatsapp_phone_number ?? '').replace(/\D/g, '');
+    return digits ? `https://wa.me/${digits}` : null;
+});
 
 const steps = computed(() => [
     { key: 'stepCreate', tipKey: 'tipStepCreate', done: provisioned.value, icon: Rocket },
@@ -283,7 +286,7 @@ const finalize = () => action.post(route('backoffice.supplier.assistant.finalize
                 </Card>
 
                 <AssistantCatalog
-                    v-if="active"
+                    v-if="provisioned"
                     :shop-id="shop.id"
                     :enabled="bot.catalog_ai_enabled"
                     :has-access="hasAccess"
@@ -312,7 +315,7 @@ const finalize = () => action.post(route('backoffice.supplier.assistant.finalize
                                 <span>{{ $t('supplier.assistant.testStep3') }}</span>
                             </li>
                         </ol>
-                        <a :href="whatsappLink" target="_blank" rel="noopener noreferrer" class="block sm:inline-block">
+                        <a v-if="whatsappLink" :href="whatsappLink" target="_blank" rel="noopener noreferrer" class="block sm:inline-block">
                             <Button size="sm" variant="outline" class="w-full gap-1.5 sm:w-auto">
                                 <ExternalLink class="h-4 w-4" />
                                 {{ $t('supplier.assistant.testLink') }}

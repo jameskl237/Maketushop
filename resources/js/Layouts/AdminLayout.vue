@@ -40,7 +40,7 @@ const mobileSidebarVisible = ref(false);
                         {{ currentUser.role }}
                     </div>
                 </div>
-                <Link :href="route('home')">
+                <Link prefetch :href="route('home')">
                     <Button variant="outline" size="sm" class="gap-1.5">
                         <ExternalLink class="h-4 w-4" />
                         <span class="hidden sm:inline">Voir la plateforme</span>

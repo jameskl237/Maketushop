@@ -18,7 +18,7 @@ class ServiceController extends Controller
             ->where('is_active', true)
             ->with([
                 'category:id,name,slug',
-                'shop:id,name,city,phone,logo,user_id',
+                'shop' => fn ($q) => $q->select(['id', 'name', 'city', 'phone', 'logo', 'user_id'])->withRatingStats(),
                 'shop.user:id,phone',
                 'medias:id,service_id,url,type,is_principal',
             ])
@@ -68,7 +68,7 @@ class ServiceController extends Controller
                 $sub->selectRaw('1')
                     ->from('ratings')
                     ->whereColumn('ratings.rateable_id', 'services.id')
-                    ->where('ratings.rateable_type', Service::class)
+                    ->where('ratings.rateable_type', (new Service)->getMorphClass())
                     ->groupBy('ratings.rateable_id')
                     ->havingRaw('AVG(ratings.score) >= ?', [$ratingMin]);
             });
@@ -126,7 +126,7 @@ class ServiceController extends Controller
     {
         $service->load([
             'category:id,name,slug',
-            'shop:id,name,city,phone,logo,user_id',
+            'shop' => fn ($q) => $q->select(['id', 'name', 'city', 'phone', 'logo', 'user_id'])->withRatingStats(),
             'shop.user:id,name,phone',
             'medias:id,service_id,url,type,is_principal',
             'ratings' => fn ($q) => $q->with('user:id,name')->latest(),
@@ -141,11 +141,12 @@ class ServiceController extends Controller
             ->whereKeyNot($service->id)
             ->with([
                 'category:id,name,slug',
-                'shop:id,name,city,phone,logo,user_id',
+                'shop' => fn ($q) => $q->select(['id', 'name', 'city', 'phone', 'logo', 'user_id'])->withRatingStats(),
                 'shop.user:id,phone',
                 'medias:id,service_id,url,type,is_principal',
             ])
             ->withCount('orders as sold_count')
+            ->withRatingStats()
             ->latest()
             ->limit(8)
             ->get()
@@ -179,10 +180,12 @@ class ServiceController extends Controller
     {
         $service->load([
             'category:id,name,slug',
-            'shop:id,name,city,phone,logo,user_id',
+            'shop' => fn ($q) => $q->select(['id', 'name', 'city', 'phone', 'logo', 'user_id'])->withRatingStats(),
             'shop.user:id,name,phone',
             'medias:id,service_id,url,type,is_principal',
-        ])->loadCount('orders as sold_count');
+        ])->loadCount('orders as sold_count')
+            ->loadAvg('ratings as average_rating', 'score')
+            ->loadCount('ratings as ratings_count');
 
         return Inertia::render('Services/Buy', [
             'service' => $this->transformService($service, true),

@@ -7,6 +7,7 @@ use App\Models\Product;
 use App\Services\CinetPay\CinetPayService;
 use App\Services\Order\OrderService;
 use App\Services\Payment\PaymentManager;
+use App\Support\PaymentOptions;
 use App\Support\PhoneNumber;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -159,28 +160,7 @@ class CheckoutController extends Controller
 
     private function paymentMethods(): array
     {
-        $methods = [
-            [
-                'key' => 'online',
-                'name' => 'Paiement en ligne',
-                'channel' => 'cinetpay',
-                'description' => 'Orange Money, MTN MoMo, Moov Money, Flooz, T-Money, Carte bancaire',
-                'image' => '/images/payments/cinetpay.svg',
-            ],
-            [
-                'key' => 'cod',
-                'name' => 'Paiement à la livraison',
-                'channel' => 'cod',
-                'description' => 'Vous payez en espèces à la réception de votre commande',
-                'image' => '/images/payments/cash-delivery.svg',
-            ],
-        ];
-
-        if (blank(config('services.cinetpay.api_key'))) {
-            $methods = array_values(array_filter($methods, fn ($m) => $m['channel'] !== 'cinetpay'));
-        }
-
-        return $methods;
+        return PaymentOptions::checkoutMethods();
     }
 
     /**
