@@ -22,6 +22,7 @@ class AiFillTest extends TestCase
         config([
             'services.gemini.api_key' => 'test-key',
             'services.gemini.model' => 'gemini-test',
+            'services.gemini.fallback_models' => [],
             'services.gemini.per_minute' => 100,
             'services.gemini.per_day' => 1000,
         ]);
@@ -271,7 +272,7 @@ class AiFillTest extends TestCase
     public function test_falls_back_to_the_second_model_when_the_first_is_overloaded(): void
     {
         [$supplier, $shop] = $this->makeSupplierWithShop();
-        config(['services.gemini.fallback_model' => 'gemini-secours']);
+        config(['services.gemini.fallback_models' => ['gemini-secours']]);
 
         Http::fake([
             '*/models/gemini-test:*' => Http::response(['error' => ['message' => 'high demand']], 503),
@@ -288,5 +289,19 @@ class AiFillTest extends TestCase
             ->assertJsonPath('fields.name', 'Pagne wax');
 
         Http::assertSentCount(2);
+    }
+
+    public function test_says_the_ai_is_busy_when_every_model_is_overloaded(): void
+    {
+        [$supplier, $shop] = $this->makeSupplierWithShop();
+        config(['services.gemini.fallback_models' => ['gemini-secours-1', 'gemini-secours-2']]);
+        Http::fake(['*' => Http::response(['error' => ['message' => 'high demand']], 503)]);
+
+        $this->actingAs($supplier)
+            ->postJson($this->url($shop), ['mode' => 'suggest', 'fields' => ['name' => 'pagne'], 'locale' => 'fr'])
+            ->assertStatus(503)
+            ->assertJsonPath('message', __('ai.errors.busy', [], 'fr'));
+
+        Http::assertSentCount(3);
     }
 }

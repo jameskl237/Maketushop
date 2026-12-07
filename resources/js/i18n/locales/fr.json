@@ -1223,6 +1223,7 @@
         "aiFilled": "Rempli par l'IA",
         "improve": "Améliorer les textes",
         "improveHint": "L'IA réécrit le nom et les descriptions pour les rendre plus clairs et plus vendeurs, sans rien inventer.",
-        "voiceEditHint": "Dites ce qu'il faut changer, par exemple : « mets le prix à 15 000 et il en reste 3 »."
+        "voiceEditHint": "Dites ce qu'il faut changer, par exemple : « mets le prix à 15 000 et il en reste 3 ».",
+        "slow": "L'IA est très demandée en ce moment, cela peut prendre jusqu'à 40 secondes…"
     }
 }

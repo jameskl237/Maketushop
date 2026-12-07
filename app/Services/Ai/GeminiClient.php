@@ -52,25 +52,36 @@ class GeminiClient
             ],
         ];
 
-        // Modèle principal, puis modèle de secours s'il est surchargé ou indisponible.
+        // Modèle principal, puis les modèles de secours tant qu'il reste du temps.
         $models = array_values(array_unique(array_filter([
             config('services.gemini.model'),
-            config('services.gemini.fallback_model'),
+            ...(array) config('services.gemini.fallback_models', []),
         ])));
+        $deadline = microtime(true) + (int) config('services.gemini.total_timeout', 40);
+        $response = null;
+        $busy = false;
 
-        foreach ($models as $index => $model) {
-            $isLast = $index === count($models) - 1;
-            $response = $this->call($model, $payload);
+        foreach ($models as $model) {
+            $remaining = (int) floor($deadline - microtime(true));
+            if ($remaining < 3) {
+                break;
+            }
 
+            $response = $this->call($model, $payload, min($remaining, (int) config('services.gemini.timeout')));
+
+            // Saturé, retiré, en panne ou trop lent : on passe au modèle suivant.
             if ($response === null || in_array($response->status(), [404, 500, 503, 504], true)) {
-                if (! $isLast) {
-                    continue;
-                }
+                $busy = $busy || $response === null || in_array($response->status(), [503, 504], true);
+                $response = null;
 
-                throw AiUnavailable::failed();
+                continue;
             }
 
             break;
+        }
+
+        if ($response === null) {
+            throw $busy ? AiUnavailable::busy() : AiUnavailable::failed();
         }
 
         if ($response->status() === 429) {
@@ -111,13 +122,13 @@ class GeminiClient
     }
 
     /** Un appel à un modèle ; null si Google est injoignable. */
-    private function call(string $model, array $payload): ?Response
+    private function call(string $model, array $payload, int $timeout): ?Response
     {
         $url = rtrim((string) config('services.gemini.base_url'), '/').'/models/'.$model.':generateContent';
 
         try {
             $response = Http::withHeaders(['x-goog-api-key' => config('services.gemini.api_key')])
-                ->timeout((int) config('services.gemini.timeout'))
+                ->timeout($timeout)
                 ->acceptJson()
                 ->post($url, $payload);
         } catch (ConnectionException $e) {

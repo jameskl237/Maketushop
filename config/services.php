@@ -63,13 +63,18 @@ return [
     // Clé gratuite : https://aistudio.google.com/apikey
     'gemini' => [
         'api_key' => env('GEMINI_API_KEY'),
-        // Les alias « latest » suivent les derniers modèles : pas de mise à jour à faire
-        // quand Google retire un modèle. Flash-Lite : rapide (~1 s) et multimodal.
-        'model' => env('GEMINI_MODEL', 'gemini-flash-lite-latest'),
-        // Essayé automatiquement si le premier est surchargé (503) ou indisponible.
-        'fallback_model' => env('GEMINI_FALLBACK_MODEL', 'gemini-flash-latest'),
+        // Modèle principal : Flash-Lite, rapide (~1 s) et multimodal (texte, photo, audio).
+        'model' => env('GEMINI_MODEL', 'gemini-3.5-flash-lite'),
+        // Essayés dans l'ordre si le précédent est saturé (503), retiré (404) ou trop lent.
+        // L'offre gratuite sature souvent un modèle à la fois : plusieurs secours évitent l'échec.
+        'fallback_models' => array_values(array_filter(array_map('trim', explode(',', (string) env(
+            'GEMINI_FALLBACK_MODELS',
+            env('GEMINI_FALLBACK_MODEL', 'gemini-3-flash-preview,gemini-3.5-flash,gemini-flash-lite-latest')
+        ))))),
         'base_url' => env('GEMINI_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta'),
-        'timeout' => (int) env('GEMINI_TIMEOUT', 20),
+        // Attente maximale par modèle, puis pour l'ensemble des essais (en secondes).
+        'timeout' => (int) env('GEMINI_TIMEOUT', 15),
+        'total_timeout' => (int) env('GEMINI_TOTAL_TIMEOUT', 40),
         // Garde-fous par utilisateur, pour rester dans le quota gratuit du projet Google.
         'per_minute' => (int) env('AI_FILL_PER_MINUTE', 6),
         'per_day' => (int) env('AI_FILL_PER_DAY', 60),
