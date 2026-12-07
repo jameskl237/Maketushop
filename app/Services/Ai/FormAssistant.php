@@ -103,6 +103,7 @@ class FormAssistant
 
         Règles communes :
         - Écris tous les textes en {$language}, sans fautes, sur un ton commercial simple et honnête.
+        - En français, mets toujours les accents et la ponctuation correcte (é, è, ê, à, ç, ’) : « idéales », « à Douala ».
         - description : une phrase d'accroche, 160 caractères au plus.
         - long_description : 3 à 6 phrases utiles au client.
           N'invente aucune caractéristique qui n'est ni visible, ni dite, ni saisie.

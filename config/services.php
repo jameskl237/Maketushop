@@ -69,7 +69,7 @@ return [
         // Essayé automatiquement si le premier est surchargé (503) ou indisponible.
         'fallback_model' => env('GEMINI_FALLBACK_MODEL', 'gemini-flash-latest'),
         'base_url' => env('GEMINI_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta'),
-        'timeout' => (int) env('GEMINI_TIMEOUT', 30),
+        'timeout' => (int) env('GEMINI_TIMEOUT', 20),
         // Garde-fous par utilisateur, pour rester dans le quota gratuit du projet Google.
         'per_minute' => (int) env('AI_FILL_PER_MINUTE', 6),
         'per_day' => (int) env('AI_FILL_PER_DAY', 60),
