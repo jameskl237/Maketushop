@@ -23,6 +23,7 @@ use App\Services\Subscription\SubscriptionManager;
 use App\Services\Wallet\VendorWalletService;
 use App\Services\Wallet\WithdrawalService;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
@@ -58,6 +59,16 @@ class AppServiceProvider extends ServiceProvider
         Media::observe(MediaObserver::class);
         Shop::observe([ShopBotOwnerObserver::class, ShopAssistantObserver::class]);
         User::observe(ShopBotOwnerObserver::class);
+
+        // Remplissage IA des formulaires : protège le quota gratuit Gemini, partagé par tous.
+        RateLimiter::for('ai-fill', fn (Request $request) => [
+            Limit::perMinute((int) config('services.gemini.per_minute'))
+                ->by('ai-fill:m:'.$request->user()?->id)
+                ->response(fn () => response()->json(['message' => __('ai.errors.too_many')], 429)),
+            Limit::perDay((int) config('services.gemini.per_day'))
+                ->by('ai-fill:d:'.$request->user()?->id)
+                ->response(fn () => response()->json(['message' => __('ai.errors.too_many')], 429)),
+        ]);
 
         RateLimiter::for('botisimo-background', fn () => Limit::perMinute(
             (int) config('botisimo.rate_limit.background_per_minute')
