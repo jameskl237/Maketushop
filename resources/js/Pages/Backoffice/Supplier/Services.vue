@@ -1,5 +1,6 @@
 <script setup>
 import SupplierLayout from '@/Layouts/SupplierLayout.vue';
+import FormAiAssistant from '@/components/supplier/FormAiAssistant.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -25,6 +26,15 @@ const props = defineProps({
 const dialogOpen = ref(false);
 const editingId = ref(null);
 
+// Assistant IA : remis à zéro à chaque ouverture du formulaire.
+const aiFilled = ref([]);
+const aiKey = ref(0);
+const aiClass = (field) => (aiFilled.value.includes(field) ? 'ring-2 ring-primary/50 bg-primary/5' : '');
+const resetAi = () => {
+    aiFilled.value = [];
+    aiKey.value++;
+};
+
 const form = useForm({
     shop_id: props.shops[0]?.id ?? null,
     title: '',
@@ -41,6 +51,7 @@ const openCreate = () => {
     editingId.value = null;
     form.reset();
     form.shop_id = props.shops[0]?.id ?? null;
+    resetAi();
     dialogOpen.value = true;
 };
 
@@ -55,6 +66,7 @@ const openEdit = (service) => {
     form.city = service.city ?? '';
     form.is_active = Boolean(service.is_active);
     form.category_id = service.category_id ?? null;
+    resetAi();
     dialogOpen.value = true;
 };
 
@@ -156,6 +168,16 @@ const destroy = (service) => {
                     </DialogHeader>
 
                     <div class="space-y-3">
+                        <FormAiAssistant
+                            v-if="form.shop_id"
+                            :key="aiKey"
+                            v-model:highlighted="aiFilled"
+                            kind="service"
+                            :shop-id="form.shop_id"
+                            :form="form"
+                            :modes="editingId ? ['improve', 'image', 'voice'] : ['suggest', 'image', 'voice']"
+                        />
+
                         <div v-if="!editingId" class="space-y-1.5">
                             <Label>Boutique</Label>
                             <select v-model="form.shop_id" class="h-10 w-full rounded-md border border-border bg-background px-3 text-sm">
@@ -165,42 +187,42 @@ const destroy = (service) => {
 
                         <div class="space-y-1.5">
                             <Label>Titre</Label>
-                            <Input v-model="form.title" placeholder="Ex : Création de logo" />
+                            <Input v-model="form.title" :class="aiClass('title')" placeholder="Ex : Création de logo" />
                             <p v-if="form.errors.title" class="text-[11px] text-destructive">{{ form.errors.title }}</p>
                         </div>
 
                         <div class="space-y-1.5">
                             <Label>Description courte</Label>
-                            <Input v-model="form.description" placeholder="Résumé en une ligne" />
+                            <Input v-model="form.description" :class="aiClass('description')" placeholder="Résumé en une ligne" />
                         </div>
 
                         <div class="space-y-1.5">
                             <Label>Description détaillée</Label>
-                            <Textarea v-model="form.long_description" rows="3" placeholder="Détails de la prestation..." />
+                            <Textarea v-model="form.long_description" rows="5" :class="aiClass('long_description')" placeholder="Détails de la prestation..." />
                         </div>
 
                         <div class="space-y-1.5">
                             <Label>Catégorie</Label>
-                            <select v-model="form.category_id" class="h-10 w-full rounded-md border border-border bg-background px-3 text-sm">
+                            <select v-model="form.category_id" class="h-10 w-full rounded-md border border-border bg-background px-3 text-sm" :class="aiClass('category_id')">
                                 <option :value="null">— Aucune —</option>
                                 <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
                             </select>
                         </div>
 
                         <label class="flex items-center gap-2 text-sm">
-                            <input v-model="form.quote_only" type="checkbox" class="h-4 w-4 rounded border-border" />
+                            <input v-model="form.quote_only" type="checkbox" class="h-4 w-4 rounded border-border" :class="aiClass('quote_only')" />
                             Service sur devis (pas de prix fixe)
                         </label>
 
                         <div v-if="!form.quote_only" class="space-y-1.5">
                             <Label>Prix (FCFA)</Label>
-                            <Input v-model="form.price" type="number" min="0" placeholder="25000" />
+                            <Input v-model="form.price" type="number" min="0" :class="aiClass('price')" placeholder="25000" />
                             <p v-if="form.errors.price" class="text-[11px] text-destructive">{{ form.errors.price }}</p>
                         </div>
 
                         <div class="space-y-1.5">
                             <Label>Ville</Label>
-                            <Input v-model="form.city" placeholder="Douala" />
+                            <Input v-model="form.city" :class="aiClass('city')" placeholder="Douala" />
                         </div>
 
                         <label class="flex items-center gap-2 text-sm">

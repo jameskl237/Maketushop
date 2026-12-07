@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AiFillController;
 use App\Http\Controllers\Auth\GoogleAuthController;
 use App\Http\Controllers\Backoffice\Admin\AdminController;
 use App\Http\Controllers\Backoffice\Admin\CategoryController as AdminCategoryController;
@@ -238,6 +239,12 @@ Route::middleware(['auth', 'role:supplier'])->prefix('backoffice/supplier')->gro
     Route::get('/shops/{shop}', [SupplierController::class, 'showShop'])->name('backoffice.supplier.shops.show');
     Route::post('/shops', [SupplierController::class, 'storeShop'])->name('backoffice.supplier.shops.store');
     Route::put('/shops/{shop}', [SupplierController::class, 'updateShop'])->name('backoffice.supplier.shops.update');
+
+    // Remplissage IA des formulaires produit et service
+    Route::post('/shops/{shop}/ai-fill/{kind}', AiFillController::class)
+        ->whereIn('kind', ['product', 'service'])
+        ->middleware('throttle:ai-fill')
+        ->name('backoffice.supplier.shops.ai-fill');
 
     // Produits
     Route::get('/products', [SupplierController::class, 'products'])->name('backoffice.supplier.products.index');

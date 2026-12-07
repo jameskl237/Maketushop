@@ -59,4 +59,20 @@ return [
         'base_url' => env('CINETPAY_API_URL', env('CINETPAY_BASE_URL')),
     ],
 
+    // Remplissage intelligent des formulaires (texte, photo, voix).
+    // Clé gratuite : https://aistudio.google.com/apikey
+    'gemini' => [
+        'api_key' => env('GEMINI_API_KEY'),
+        // Les alias « latest » suivent les derniers modèles : pas de mise à jour à faire
+        // quand Google retire un modèle. Flash-Lite : rapide (~1 s) et multimodal.
+        'model' => env('GEMINI_MODEL', 'gemini-flash-lite-latest'),
+        // Essayé automatiquement si le premier est surchargé (503) ou indisponible.
+        'fallback_model' => env('GEMINI_FALLBACK_MODEL', 'gemini-flash-latest'),
+        'base_url' => env('GEMINI_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta'),
+        'timeout' => (int) env('GEMINI_TIMEOUT', 30),
+        // Garde-fous par utilisateur, pour rester dans le quota gratuit du projet Google.
+        'per_minute' => (int) env('AI_FILL_PER_MINUTE', 6),
+        'per_day' => (int) env('AI_FILL_PER_DAY', 60),
+    ],
+
 ];
