@@ -78,7 +78,7 @@ class FormAssistant
     private function systemPrompt(string $kind, Shop $shop, Collection $categories, string $locale): string
     {
         $language = $locale === 'en' ? 'English' : 'français';
-        $currency = config('services.cinetpay.currency', 'XAF');
+        $currency = config('payments.currency', 'XAF');
         $what = $kind === 'service' ? "d'un service (une prestation)" : "d'un produit";
         $existing = $this->existingListings($kind, $shop, $currency);
         $kindRules = $kind === 'service' ? $this->serviceRules($currency) : $this->productRules($currency);

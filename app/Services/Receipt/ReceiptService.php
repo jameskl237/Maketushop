@@ -125,7 +125,12 @@ class ReceiptService
     private function paymentLabel(Order $order): string
     {
         return match ($order->payment_method) {
-            'cinetpay' => 'CinetPay — ' . ($order->payment?->payment_method ?? 'Mobile Money / Carte'),
+            'online' => 'Paiement en ligne',
+            'fapshi' => 'Fapshi — ' . match ($order->payment?->payment_method) {
+                'MTN_MOMO' => 'MTN Mobile Money',
+                'ORANGE_MONEY' => 'Orange Money',
+                default => 'Mobile Money',
+            },
             'cod' => 'Paiement à la livraison',
             default => ucfirst((string) $order->payment_method),
         };

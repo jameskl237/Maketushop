@@ -2,7 +2,6 @@
 
 namespace App\Services\Payment;
 
-use App\Models\CinetpayTransaction;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\ShopSubscription;
@@ -12,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Point unique de finalisation d'un paiement CinetPay.
+ * Point unique de finalisation d'un paiement en ligne (Fapshi).
  *
  * Le webhook et le retour navigateur peuvent arriver dans n'importe quel ordre
  * (voire simultanément) : les deux passent par ici. Le verrou sur la ligne
@@ -21,7 +20,7 @@ use Illuminate\Support\Facades\Log;
  */
 class PaymentFinalizer
 {
-    /** Statuts CinetPay v1 définitifs en échec. */
+    /** Statuts définitifs en échec (EXPIRED normalisé pour Fapshi). */
     private const FAILED_STATUSES = ['FAILED', 'EXPIRED', 'CANCELLED', 'CANCELED', 'REFUSED', 'REJECTED'];
 
     public function __construct(
@@ -35,7 +34,7 @@ class PaymentFinalizer
     }
 
     /**
-     * Applique le résultat d'une vérification CinetPay (/v1/payment/{id}).
+     * Applique le résultat normalisé d'une vérification auprès de la passerelle.
      * SUCCESS → finalise ; statut d'échec définitif → échec ; sinon reste en attente.
      */
     public function apply(string $transactionId, array $verification, array $webhookPayload = []): ?Payment
@@ -59,7 +58,7 @@ class PaymentFinalizer
             $payment = Payment::where('transaction_id', $transactionId)->lockForUpdate()->first();
 
             if (!$payment) {
-                Log::warning('CinetPay.finalize_no_payment', ['transaction_id' => $transactionId]);
+                Log::warning('Payment.finalize_no_payment', ['transaction_id' => $transactionId]);
                 return null;
             }
 
@@ -68,14 +67,6 @@ class PaymentFinalizer
             }
 
             $method = $verification['payment_method'] ?? $webhookPayload['payment_method'] ?? null;
-
-            CinetpayTransaction::where('transaction_id', $transactionId)->update(array_filter([
-                'status' => 'SUCCESS',
-                'paid_at' => now(),
-                'payment_method' => $method,
-                'cpm_trans_id' => $verification['transaction_id'] ?? $webhookPayload['transaction_id'] ?? null,
-                'raw_webhook' => $webhookPayload ? json_encode($webhookPayload) : null,
-            ], fn ($v) => $v !== null));
 
             $payment->update([
                 'status' => Payment::STATUS_SUCCESS,
@@ -89,10 +80,11 @@ class PaymentFinalizer
             if ($payable instanceof Order) {
                 $this->orderService->markAsPaid($payable);
             } elseif ($payable instanceof ShopSubscription) {
-                $this->subscriptionManager->activatePaidSubscription($payable, $transactionId, $method ?? 'cinetpay');
+                $this->subscriptionManager->activatePaidSubscription($payable, $transactionId, $method ?? $payment->provider);
             }
 
-            Log::info('CinetPay.payment_finalized', [
+            Log::info('Payment.finalized', [
+                'provider' => $payment->provider,
                 'transaction_id' => $transactionId,
                 'payable' => $payment->payable_type . '#' . $payment->payable_id,
             ]);
@@ -111,7 +103,6 @@ class PaymentFinalizer
             }
 
             $payment->update(['status' => Payment::STATUS_FAILED]);
-            CinetpayTransaction::where('transaction_id', $transactionId)->update(['status' => $status]);
 
             if ($payment->payable instanceof ShopSubscription) {
                 $this->subscriptionManager->discardPendingSubscription($payment->payable);

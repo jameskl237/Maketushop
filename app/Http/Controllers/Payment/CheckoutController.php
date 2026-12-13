@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Payment;
 
 use App\Http\Controllers\Controller;
 use App\Models\Product;
-use App\Services\CinetPay\CinetPayService;
 use App\Services\Order\OrderService;
 use App\Services\Payment\PaymentManager;
 use App\Support\PaymentOptions;
@@ -12,7 +11,6 @@ use App\Support\PhoneNumber;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 class CheckoutController extends Controller
@@ -70,12 +68,11 @@ class CheckoutController extends Controller
             return $this->handleCodOrder(Auth::id(), $validated, $items);
         }
 
-        if (!app(CinetPayService::class)->isConfigured()) {
-            return back()->with('error', 'Paiement en ligne indisponible : CINETPAY_API_PASSWORD n\'est pas renseigné sur le serveur (back-office CinetPay > Intégration).');
+        if (!$this->paymentManager->isOnlineConfigured()) {
+            return back()->with('error', $this->paymentManager->notConfiguredMessage());
         }
 
-        $this->ensureMobileMoneyNumber($validated['phone_number']);
-
+        // Le client saisit son numéro mobile money sur la page de paiement Fapshi.
         return $this->handleOnlinePayment(Auth::id(), $validated, $items);
     }
 
@@ -105,12 +102,11 @@ class CheckoutController extends Controller
             return $this->handleCodOrder(Auth::id(), $validated, $items);
         }
 
-        if (!app(CinetPayService::class)->isConfigured()) {
-            return back()->with('error', 'Paiement en ligne indisponible : CINETPAY_API_PASSWORD n\'est pas renseigné sur le serveur (back-office CinetPay > Intégration).');
+        if (!$this->paymentManager->isOnlineConfigured()) {
+            return back()->with('error', $this->paymentManager->notConfiguredMessage());
         }
 
-        $this->ensureMobileMoneyNumber($validated['phone_number']);
-
+        // Le client saisit son numéro mobile money sur la page de paiement Fapshi.
         return $this->handleOnlinePayment(Auth::id(), $validated, $items);
     }
 
@@ -135,20 +131,16 @@ class CheckoutController extends Controller
             paymentMethod: 'online'
         );
 
-        $transactionId = app(CinetPayService::class)->generateTransactionId();
-
         try {
             $result = $this->paymentManager->checkoutOrder(
                 $order,
-                notifyUrl: route('cinetpay.webhook'),
-                returnUrl: route('payments.cinetpay.callback', ['transaction_id' => $transactionId]),
                 customer: [
                     'email' => Auth::user()->email,
                     'phone' => PhoneNumber::toE164($validated['phone_number']),
                     'first_name' => $validated['first_name'],
                     'last_name' => $validated['last_name'],
+                    'user_id' => $userId,
                 ],
-                transactionId: $transactionId,
             );
 
             return Inertia::location($result['payment_url']);
@@ -163,19 +155,6 @@ class CheckoutController extends Controller
         return PaymentOptions::checkoutMethods();
     }
 
-    /**
-     * Le paiement mobile money envoie une demande de validation (PUSH) sur ce
-     * numéro : un numéro invalide fait échouer le paiement côté CinetPay.
-     */
-    private function ensureMobileMoneyNumber(string $phone): void
-    {
-        if (!PhoneNumber::isValidMobile(PhoneNumber::toE164($phone))) {
-            throw ValidationException::withMessages([
-                'phone_number' => 'Numéro mobile money invalide. Format attendu : 6XXXXXXXX (mobile camerounais).',
-            ]);
-        }
-    }
-
     private function rules(): array
     {
         return [
@@ -183,7 +162,7 @@ class CheckoutController extends Controller
             'last_name' => ['required', 'string', 'max:255'],
             'delivery_address' => ['required', 'string', 'max:500'],
             'phone_number' => ['required', 'string', 'max:20'],
-            'payment_channel' => ['nullable', 'string', 'in:cinetpay,cod'],
+            'payment_channel' => ['nullable', 'string', 'in:online,fapshi,cod'],
         ];
     }
 }

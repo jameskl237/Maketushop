@@ -11,7 +11,7 @@ use Inertia\Inertia;
 
 /**
  * Suivi des remboursements. Le virement est effectué hors application, depuis
- * le back-office CinetPay ; l'admin vient ensuite clôturer la demande ici.
+ * le tableau de bord Fapshi ; l'admin vient ensuite clôturer la demande ici.
  */
 class AdminRefundController extends Controller
 {

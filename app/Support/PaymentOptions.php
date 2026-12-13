@@ -2,7 +2,7 @@
 
 namespace App\Support;
 
-use App\Services\CinetPay\CinetPayService;
+use App\Services\Payment\PaymentManager;
 
 /**
  * Moyens de paiement réellement proposés aux acheteurs.
@@ -14,28 +14,29 @@ use App\Services\CinetPay\CinetPayService;
 class PaymentOptions
 {
     /**
-     * Paiement en ligne utilisable de bout en bout : CinetPay exige la clé ET le
-     * mot de passe API (cf. CheckoutController).
+     * Paiement en ligne utilisable de bout en bout (Fapshi : API User + API Key).
      */
     public static function onlineAvailable(): bool
     {
-        return app(CinetPayService::class)->isConfigured();
+        return app(PaymentManager::class)->isOnlineConfigured();
     }
 
     /**
      * Cartes affichées sur la page de choix du mode de paiement.
-     * Le paiement en ligne passe par un PUSH Mobile Money CinetPay sur un
-     * numéro mobile camerounais : Orange Money et MTN Mobile Money.
+     * Le paiement en ligne passe par la page de paiement Fapshi :
+     * MTN Mobile Money et Orange Money.
      */
     public static function checkoutMethods(): array
     {
+        $manager = app(PaymentManager::class);
+
         $methods = [
             [
                 'key' => 'online',
                 'name' => 'Paiement en ligne',
-                'channel' => 'cinetpay',
-                'description' => 'Mobile Money : Orange Money, MTN Mobile Money (demande de validation envoyée sur votre téléphone)',
-                'image' => '/images/payments/cinetpay.svg',
+                'channel' => $manager->provider(),
+                'description' => 'Mobile Money : MTN Mobile Money, Orange Money (vous saisissez votre numéro sur la page de paiement sécurisée)',
+                'image' => '/images/payments/mobile-money.svg',
             ],
             [
                 'key' => 'cod',
@@ -47,10 +48,9 @@ class PaymentOptions
         ];
 
         // Même règle que l'affichage du bouton « Payer sur la plateforme »
-        // (HandleInertiaRequests) : la clé suffit à proposer le moyen, le
-        // checkout explique l'erreur si le mot de passe API manque.
-        if (blank(config('services.cinetpay.api_key'))) {
-            $methods = array_values(array_filter($methods, fn ($m) => $m['channel'] !== 'cinetpay'));
+        // (HandleInertiaRequests).
+        if (!$manager->isOnlineAdvertised()) {
+            $methods = array_values(array_filter($methods, fn ($m) => $m['key'] !== 'online'));
         }
 
         return $methods;
@@ -66,7 +66,7 @@ class PaymentOptions
         $lines = [];
 
         if (self::onlineAvailable()) {
-            $lines[] = '- Paiement en ligne sécurisé sur Maketu Shop par Mobile Money (Orange Money ou MTN Mobile Money) : le client clique sur le lien d\'achat de l\'article, choisit « Acheter sur la plateforme », remplit ses coordonnées de livraison puis valide la demande de paiement reçue sur son téléphone.';
+            $lines[] = '- Paiement en ligne sécurisé sur Maketu Shop par Mobile Money (Orange Money ou MTN Mobile Money) : le client clique sur le lien d\'achat de l\'article, choisit « Acheter sur la plateforme », remplit ses coordonnées de livraison puis règle par Mobile Money (validation sur son téléphone).';
             $lines[] = '- Paiement à la livraison (espèces) : également sur le lien d\'achat de l\'article, via « Acheter sur la plateforme » puis « Paiement à la livraison ».';
         }
 

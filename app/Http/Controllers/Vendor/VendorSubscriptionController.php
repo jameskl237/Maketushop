@@ -59,8 +59,6 @@ class VendorSubscriptionController extends Controller
 
             $result = $this->paymentManager->checkoutSubscription(
                 $subscription,
-                notifyUrl: route('cinetpay.webhook'),
-                returnUrl: route('payments.cinetpay.callback', ['transaction_id' => 'SUB-' . $subscription->id]),
                 customer: [
                     'email' => $customer->email,
                     'phone' => $phone,

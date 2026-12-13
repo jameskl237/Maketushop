@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useCartStore } from '@/stores/cart';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { ArrowLeft, Check, CreditCard, Lock, MapPin, User, Phone, ArrowRight, Banknote, Globe } from 'lucide-vue-next';
+import { ArrowLeft, Check, CreditCard, Loader2, Lock, MapPin, User, Phone, ArrowRight, Banknote, Globe } from 'lucide-vue-next';
 import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
@@ -76,8 +76,15 @@ const canSubmit = computed(() => {
 const nextStep = () => {
     if (currentStep.value === 1 && isFormValid.value) {
         currentStep.value = 2;
+        // Un seul mode proposé : inutile de le faire cliquer.
+        if (!selectedMethod.value && props.methods.length === 1) {
+            selectedMethod.value = props.methods[0];
+        }
     }
 };
+
+const isOnline = computed(() => selectedMethod.value?.key === 'online');
+const onlineOffered = computed(() => props.methods.some((m) => m.key === 'online'));
 
 const prevStep = () => {
     if (currentStep.value === 2) {
@@ -298,6 +305,28 @@ const visitOptions = {
                             </button>
                         </div>
 
+                        <p v-if="!onlineOffered" class="text-sm text-muted-foreground">
+                            {{ t('payments.onlineUnavailable') }}
+                        </p>
+
+                        <div
+                            v-if="isOnline"
+                            class="flex gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4 text-sm"
+                        >
+                            <Lock class="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                            <div class="space-y-1">
+                                <p class="font-semibold">{{ t('payments.fapshiInfoTitle') }}</p>
+                                <p class="text-muted-foreground">{{ t('payments.fapshiInfo') }}</p>
+                            </div>
+                        </div>
+                        <div
+                            v-else-if="selectedMethod?.key === 'cod'"
+                            class="flex gap-3 rounded-xl border border-border bg-muted/30 p-4 text-sm text-muted-foreground"
+                        >
+                            <Banknote class="mt-0.5 h-4 w-4 shrink-0" />
+                            <p>{{ t('payments.codInfo') }}</p>
+                        </div>
+
                         <div class="flex justify-between pt-4">
                             <Button variant="outline" @click="prevStep">
                                 {{ t('payments.previous') }}
@@ -372,13 +401,17 @@ const visitOptions = {
                                     {{ t('payments.next') }}
                                     <ArrowRight class="ml-2 h-4 w-4" />
                                 </template>
+                                <template v-else-if="processing && isOnline">
+                                    <Loader2 class="mr-2 h-4 w-4 animate-spin" />
+                                    {{ t('payments.redirecting') }}
+                                </template>
                                 <template v-else-if="selectedMethod?.key === 'cod'">
                                     <Banknote class="mr-2 h-4 w-4" />
-                                    Commander (paiement à la livraison)
+                                    {{ t('payments.payCod') }}
                                 </template>
                                 <template v-else>
-                                    <Globe class="mr-2 h-4 w-4" />
-                                    Payer en ligne
+                                    <Lock class="mr-2 h-4 w-4" />
+                                    {{ t('payments.payOnline') }}
                                 </template>
                             </Button>
 

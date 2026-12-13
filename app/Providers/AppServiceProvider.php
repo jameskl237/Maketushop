@@ -16,8 +16,8 @@ use App\Observers\ShopBotOwnerObserver;
 use App\Services\Botisimo\BotisimoClient;
 use App\Services\Channels\ChannelProvider;
 use App\Services\Channels\WhatsAppChannel;
-use App\Services\CinetPay\CinetPayService;
 use App\Services\Order\OrderService;
+use App\Services\Fapshi\FapshiService;
 use App\Services\Payment\PaymentManager;
 use App\Services\Subscription\SubscriptionManager;
 use App\Services\Wallet\VendorWalletService;
@@ -34,7 +34,7 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->singleton(CinetPayService::class);
+        $this->app->singleton(FapshiService::class);
         $this->app->singleton(OrderService::class);
         $this->app->singleton(PaymentManager::class);
         $this->app->singleton(VendorWalletService::class);
@@ -49,7 +49,7 @@ class AppServiceProvider extends ServiceProvider
         Vite::prefetch(concurrency: 3);
 
         // Derrière un proxy TLS (Cloudflare, nginx…), PHP voit du http : sans ça,
-        // route() génère des notify_url / success_url en http pour CinetPay.
+        // route() génère des URL de retour / webhook en http.
         if (str_starts_with((string) config('app.url'), 'https://')) {
             URL::forceScheme('https');
         }

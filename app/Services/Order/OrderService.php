@@ -49,7 +49,7 @@ class OrderService
                 'status' => Order::STATUS_PENDING,
                 'is_paid' => false,
                 'is_delivered' => false,
-                'payment_method' => $paymentMethod === 'cod' ? 'cod' : 'cinetpay',
+                'payment_method' => $paymentMethod === 'cod' ? 'cod' : 'fapshi',
                 'vendor_status' => self::VENDOR_STATUS_PENDING,
                 'platform_fee' => 0,
                 'vendor_amount' => 0,
@@ -71,7 +71,7 @@ class OrderService
      * Paiement validé : la commande passe « en cours », l'argent du vendeur part
      * en escrow, le reçu est généré et les deux parties sont notifiées.
      *
-     * Idempotent : un second webhook CinetPay ne recrédite pas l'escrow.
+     * Idempotent : un second webhook ne recrédite pas l'escrow.
      */
     public function markAsPaid(Order $order): void
     {

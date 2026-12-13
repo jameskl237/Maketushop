@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  * Annulation d'une commande payée et suivi du remboursement.
  *
  * Le virement est effectué à la main par l'administration depuis le back-office
- * CinetPay ; ce service ne fait qu'ouvrir, tracer et clôturer la demande.
+ * Fapshi ; ce service ne fait qu'ouvrir, tracer et clôturer la demande.
  */
 class RefundService
 {

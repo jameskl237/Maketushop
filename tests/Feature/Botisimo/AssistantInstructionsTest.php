@@ -32,8 +32,8 @@ class AssistantInstructionsTest extends TestCase
             'botisimo.rate_limit.max_requests' => 1000,
             'botisimo.rate_limit.background_per_minute' => 1000,
             'botisimo.retry.max_attempts' => 1,
-            'services.cinetpay.api_key' => null,
-            'services.cinetpay.api_password' => null,
+            'services.fapshi.api_user' => null,
+            'services.fapshi.api_key' => null,
         ]);
 
         $vendor = User::factory()->create(['role' => 'supplier', 'is_vendeur' => true]);
@@ -75,10 +75,11 @@ class AssistantInstructionsTest extends TestCase
         $this->assertStringNotContainsString('Paiement à la livraison (espèces)', $text);
     }
 
-    public function test_online_and_cash_on_delivery_are_offered_when_cinetpay_is_configured(): void
+    public function test_online_and_cash_on_delivery_are_offered_when_fapshi_is_configured(): void
     {
-        config(['services.cinetpay.api_key' => 'sk_test_x', 'services.cinetpay.api_password' => 'pwd']);
-        $this->app->forgetInstance(\App\Services\CinetPay\CinetPayService::class);
+        config(['services.fapshi.api_user' => 'user-x', 'services.fapshi.api_key' => 'FAK_x']);
+        $this->app->forgetInstance(\App\Services\Fapshi\FapshiService::class);
+        $this->app->forgetInstance(\App\Services\Payment\PaymentManager::class);
 
         $text = $this->instructions();
 

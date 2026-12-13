@@ -41,22 +41,21 @@ return [
         'redirect' => env('GOOGLE_REDIRECT_URI', rtrim((string) env('APP_URL', 'http://localhost'), '/').'/auth/google/callback'),
     ],
 
-    'cinetpay' => [
-        // Back-office CinetPay > Intégration. api_password est indispensable :
-        // l'API v1 s'authentifie en OAuth, pas avec la seule clé.
-        'api_key' => env('CINETPAY_API_KEY'),
-        'api_password' => env('CINETPAY_API_PASSWORD'),
-        'site_id' => env('CINETPAY_SITE_ID'),
-        'secret_key' => env('CINETPAY_SECRET_KEY'),
-        // Pays du compte marchand CinetPay : détermine l'indicatif ajouté aux
-        // numéros locaux et la devise. Cameroun = CM / XAF (FCFA CEMAC).
-        'country' => env('CINETPAY_COUNTRY', 'CM'),
-        'currency' => env('CINETPAY_CURRENCY', 'XAF'),
-
-        // Production (clé sk_live_) : https://api.cinetpay.co
-        // Sandbox    (clé sk_test_) : https://api.cinetpay.net
-        // Laisser vide pour la déduire du préfixe de la clé. Sans /v1.
-        'base_url' => env('CINETPAY_API_URL', env('CINETPAY_BASE_URL')),
+    // Fapshi (Cameroun : MTN Mobile Money, Orange Money). Tableau de bord
+    // Fapshi > Services > votre service de collecte : API User + API Key.
+    // Le sandbox et le live ont des identifiants DIFFÉRENTS.
+    'fapshi' => [
+        'api_user' => env('FAPSHI_API_USER'),
+        'api_key' => env('FAPSHI_API_KEY'),
+        // sandbox -> https://sandbox.fapshi.com | live -> https://live.fapshi.com
+        'mode' => env('FAPSHI_MODE', 'sandbox'),
+        // Optionnel : force l'URL de l'API (sinon déduite de FAPSHI_MODE).
+        'base_url' => env('FAPSHI_BASE_URL'),
+        // Optionnel mais recommandé : secret webhook défini sur le tableau de
+        // bord Fapshi, renvoyé tel quel dans l'en-tête x-wh-secret.
+        'webhook_secret' => env('FAPSHI_WEBHOOK_SECRET'),
+        'currency' => 'XAF',
+        'timeout' => (int) env('FAPSHI_TIMEOUT', 30),
     ],
 
     // Remplissage intelligent des formulaires (texte, photo, voix).

@@ -11,9 +11,11 @@ class Payment extends Model
     public const STATUS_FAILED = 'failed';
     public const STATUS_CANCELLED = 'cancelled';
 
+    public const PROVIDER_FAPSHI = 'fapshi';
+
     protected $fillable = [
         'payable_type', 'payable_id',
-        'provider', 'transaction_id', 'reference',
+        'provider', 'transaction_id', 'provider_reference', 'reference',
         'amount', 'currency', 'status',
         'payment_method', 'provider_data', 'paid_at',
     ];
@@ -27,11 +29,6 @@ class Payment extends Model
     public function payable()
     {
         return $this->morphTo();
-    }
-
-    public function cinetpayTransaction()
-    {
-        return $this->hasOne(CinetpayTransaction::class, 'transaction_id', 'transaction_id');
     }
 
     public function isSuccess(): bool

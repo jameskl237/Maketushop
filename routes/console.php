@@ -49,3 +49,9 @@ Schedule::command('botisimo:check-balance')
     ->hourly()
     ->withoutOverlapping()
     ->onOneServer();
+
+// Fapshi ne relance pas ses webhooks : rattrapage des paiements en attente.
+Schedule::command('fapshi:reconcile')
+    ->everyTenMinutes()
+    ->withoutOverlapping()
+    ->onOneServer();
