@@ -10,7 +10,7 @@ class PhoneNumberTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['services.cinetpay.country' => 'CM']);
+        config(['payments.country' => 'CM']);
     }
 
     public function test_local_cameroon_number_gets_237(): void

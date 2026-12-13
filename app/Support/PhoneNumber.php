@@ -11,7 +11,7 @@ namespace App\Support;
  */
 class PhoneNumber
 {
-    /** Indicatif et longueur du numéro national, par pays CinetPay. */
+    /** Indicatif et longueur du numéro national, par pays. */
     public const COUNTRIES = [
         'CM' => ['dial' => '237', 'length' => 9],
         'CI' => ['dial' => '225', 'length' => 10],
@@ -27,7 +27,7 @@ class PhoneNumber
 
     public static function defaultCountry(): string
     {
-        return strtoupper((string) config('services.cinetpay.country', 'CM'));
+        return strtoupper((string) config('payments.country', 'CM'));
     }
 
     public static function dialCode(?string $country = null): string
@@ -82,7 +82,7 @@ class PhoneNumber
     }
 
     /**
-     * Vérifie qu'un numéro E.164 est un mobile du pays du compte CinetPay :
+     * Vérifie qu'un numéro E.164 est un mobile du pays configuré (payments.country) :
      * un compte marchand camerounais ne peut débiter que des wallets camerounais.
      * Cameroun : 9 chiffres commençant par 6 (Orange, MTN, Nexttel, Camtel mobile).
      */

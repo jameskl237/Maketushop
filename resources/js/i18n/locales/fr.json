@@ -1132,7 +1132,14 @@
         "previous": "Précédent",
         "step1": "Livraison",
         "step2": "Paiement",
-        "deliverySubtitle": "Indiquez où livrer votre commande et un numéro joignable."
+        "deliverySubtitle": "Indiquez où livrer votre commande et un numéro joignable.",
+        "payOnline": "Continuer vers le paiement Fapshi",
+        "payCod": "Commander (paiement à la livraison)",
+        "redirecting": "Redirection vers Fapshi…",
+        "fapshiInfoTitle": "Paiement sécurisé par Fapshi",
+        "fapshiInfo": "Après validation, vous serez redirigé vers la page de paiement Fapshi. Choisissez MTN Mobile Money ou Orange Money, saisissez votre numéro puis confirmez la demande sur votre téléphone. Vous reviendrez ensuite automatiquement sur Maketu Shop.",
+        "codInfo": "Votre commande sera enregistrée et vous paierez en espèces à la réception.",
+        "onlineUnavailable": "Le paiement en ligne n'est pas disponible pour le moment."
     },
     "aboutPage": {
         "headTitle": "À propos de MaketuShop",

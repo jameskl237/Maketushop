@@ -41,7 +41,7 @@ const act = (id, action) =>
             </div>
 
             <div class="rounded-md border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100">
-                Le virement s'effectue depuis le back-office CinetPay. Marquez ensuite la demande comme remboursée ici.
+                Le virement s'effectue depuis le tableau de bord Fapshi. Marquez ensuite la demande comme remboursée ici.
             </div>
 
             <div class="flex flex-wrap gap-2">

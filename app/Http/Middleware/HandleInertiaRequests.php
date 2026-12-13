@@ -72,7 +72,7 @@ class HandleInertiaRequests extends Middleware
             'features' => [
                 // Visible dès qu'une clé est renseignée ; si le mot de passe API manque,
                 // le checkout affiche une erreur explicite (cf. CheckoutController).
-                'pay_online_enabled' => filled(config('services.cinetpay.api_key')),
+                'pay_online_enabled' => app(\App\Services\Payment\PaymentManager::class)->isOnlineAdvertised(),
             ],
         ];
     }

@@ -42,7 +42,7 @@ class SubscriptionManager
 
     /**
      * Crée l'abonnement Standard en attente de paiement. L'abonnement actuel
-     * reste actif tant que CinetPay n'a pas confirmé le paiement.
+     * reste actif tant que Fapshi n'a pas confirmé le paiement.
      */
     public function initiateStandardSubscription(Shop $shop, User $user): ShopSubscription
     {
@@ -59,13 +59,13 @@ class SubscriptionManager
                 'plan' => ShopSubscription::PLAN_STANDARD,
                 'status' => ShopSubscription::STATUS_PENDING,
                 'amount' => ShopSubscription::priceFor(ShopSubscription::PLAN_STANDARD),
-                'payment_method' => 'cinetpay',
+                'payment_method' => 'fapshi',
             ]);
         });
     }
 
     /**
-     * Active un abonnement après confirmation du paiement par CinetPay.
+     * Active un abonnement après confirmation du paiement par Fapshi.
      * Idempotent : appelé depuis PaymentFinalizer sous verrou.
      */
     public function activatePaidSubscription(ShopSubscription $subscription, string $transactionId, string $paymentMethod): void

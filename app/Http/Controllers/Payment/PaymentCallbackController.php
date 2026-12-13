@@ -15,7 +15,7 @@ class PaymentCallbackController extends Controller
         private PaymentManager $paymentManager
     ) {}
 
-    public function cinetpayCallback(Request $request)
+    public function callback(Request $request)
     {
         $transactionId = $request->query('transaction_id');
 
@@ -51,7 +51,7 @@ class PaymentCallbackController extends Controller
             }
             if ($payment->isPending()) {
                 return redirect()->route('backoffice.supplier.subscriptions.index')
-                    ->with('message', 'Paiement en cours de confirmation. L\'abonnement sera activé dès réception de la confirmation CinetPay.');
+                    ->with('message', 'Paiement en cours de confirmation. L\'abonnement sera activé dès réception de la confirmation du paiement.');
             }
             return redirect()->route('backoffice.supplier.subscriptions.index')
                 ->with('error', 'Le paiement de l\'abonnement a échoué.');

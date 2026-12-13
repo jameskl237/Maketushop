@@ -38,7 +38,7 @@ use App\Http\Controllers\Vendor\VendorOrderController;
 use App\Http\Controllers\Vendor\VendorWalletController;
 use App\Http\Controllers\Vendor\VendorSubscriptionController;
 use App\Http\Controllers\Webhook\BotisimoWebhookController;
-use App\Http\Controllers\Webhook\CinetPayWebhookController;
+use App\Http\Controllers\Webhook\FapshiWebhookController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -65,7 +65,7 @@ Route::get('/products', [ProductController::class, 'index'])->name('products.ind
 Route::get('/products/{product}', [ProductController::class, 'show'])->name('products.show');
 Route::get('/products/{product}/buy', [ProductController::class, 'buy'])->name('products.buy');
 
-// === PAIEMENT (nouveau flux CinetPay exclusif) ===
+// === PAIEMENT EN LIGNE (Fapshi) ===
 Route::prefix('checkout')->middleware('auth')->group(function () {
     Route::get('/product/{product}', [CheckoutController::class, 'productMethod'])->name('checkout.product.method');
     Route::post('/product/{product}', [CheckoutController::class, 'checkoutProduct'])->name('checkout.product');
@@ -73,7 +73,7 @@ Route::prefix('checkout')->middleware('auth')->group(function () {
     Route::post('/cart', [CheckoutController::class, 'checkoutCart'])->name('checkout.cart');
 });
 
-Route::get('/payments/cinetpay/callback', [PaymentCallbackController::class, 'cinetpayCallback'])->name('payments.cinetpay.callback');
+Route::get('/payments/callback', [PaymentCallbackController::class, 'callback'])->name('payments.callback');
 Route::get('/payments/unavailable', [ProductController::class, 'paymentUnavailable'])->name('payments.unavailable');
 
 // Anciennes routes préservées pour compatibilité (redirigent vers le nouveau flux)
@@ -120,13 +120,14 @@ Route::middleware('auth')->group(function () {
     Route::post('/notifications/read-all', [NotificationController::class, 'markAllAsRead'])->name('notifications.read-all');
 });
 
-// === WEBHOOK CINETPAY ===
+// === WEBHOOKS ===
 // CSRF exclu dans bootstrap/app.php (validateCsrfTokens except).
-// GET = test de disponibilité de l'URL par CinetPay, POST = notification de paiement.
 Route::post('/webhooks/botisimo/{shopBot}', BotisimoWebhookController::class)->name('webhooks.botisimo');
 
-Route::match(['get', 'post'], '/webhooks/cinetpay', CinetPayWebhookController::class)
-    ->name('cinetpay.webhook');
+// Webhook Fapshi : URL à déclarer sur le service (tableau de bord Fapshi).
+Route::post('/webhooks/fapshi', FapshiWebhookController::class)
+    ->middleware('throttle:120,1')
+    ->name('fapshi.webhook');
 
 // === RATINGS & FAVORITES ===
 Route::middleware('auth')->group(function () {
@@ -197,7 +198,6 @@ Route::middleware(['auth', 'role:admin,superadmin'])->prefix('backoffice/admin')
         Route::get('/orders', [AdminPaymentController::class, 'orders'])->name('backoffice.admin.payments.orders');
         Route::get('/orders/{order}', [AdminPaymentController::class, 'orderShow'])->name('backoffice.admin.payments.order.show');
         Route::get('/transactions', [AdminPaymentController::class, 'transactions'])->name('backoffice.admin.payments.transactions');
-        Route::get('/cinetpay', [AdminPaymentController::class, 'cinetpayTransactions'])->name('backoffice.admin.payments.cinetpay');
         Route::get('/webhooks', [AdminPaymentController::class, 'webhookLogs'])->name('backoffice.admin.payments.webhooks');
     });
 

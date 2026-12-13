@@ -31,10 +31,9 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => \App\Http\Middleware\EnsureUserHasRole::class,
         ]);
 
-        // Les notifications CinetPay sont des POST serveur à serveur : pas de session,
-        // donc pas de jeton CSRF. Elles sont authentifiées par le HMAC (header x-token).
+        // Les webhooks sont des POST serveur à serveur : pas de session, donc pas de jeton CSRF.
         $middleware->validateCsrfTokens(except: [
-            'webhooks/cinetpay',
+            'webhooks/fapshi', // authentifié par x-wh-secret + revérification API
             'webhooks/botisimo/*', // authentifié par X-Botisimo-Signature
         ]);
     })
