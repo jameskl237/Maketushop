@@ -10,8 +10,8 @@ import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { useCart } from '@/composables/useCart';
 import { Head, Link } from '@inertiajs/vue3';
-import { ArrowLeft, MapPin, ShoppingBag } from 'lucide-vue-next';
-import { computed } from 'vue';
+import { ArrowLeft, ChevronLeft, ChevronRight, MapPin, ShoppingBag } from 'lucide-vue-next';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 const props = defineProps({
@@ -28,6 +28,33 @@ const ogImage = computed(() => {
     if (/^https?:\/\//.test(img)) return img;
     return `${origin}${img.startsWith('/') ? '' : '/'}${img}`;
 });
+
+const serviceImages = computed(() => {
+    if (props.service.images?.length) return props.service.images;
+    const fallbackUrl = props.service.main_image || '/images/Maketu1.png';
+    return [{ id: 'main', url: fallbackUrl, alt: props.service.name }];
+});
+const activeImageIndex = ref(0);
+const currentImage = computed(() => serviceImages.value[activeImageIndex.value]?.url);
+
+const prevImage = () => {
+    activeImageIndex.value = (activeImageIndex.value - 1 + serviceImages.value.length) % serviceImages.value.length;
+};
+const nextImage = () => {
+    activeImageIndex.value = (activeImageIndex.value + 1) % serviceImages.value.length;
+};
+
+let touchStartX = 0;
+const onImageTouchStart = (event) => {
+    touchStartX = event.changedTouches[0].clientX;
+};
+const onImageTouchEnd = (event) => {
+    if (serviceImages.value.length < 2) return;
+    const deltaX = event.changedTouches[0].clientX - touchStartX;
+    if (Math.abs(deltaX) < 40) return;
+    if (deltaX < 0) nextImage();
+    else prevImage();
+};
 
 const isQuoteOnly = computed(() => props.service.quote_only || props.service.current_price == null);
 
@@ -59,23 +86,88 @@ const orderService = () => {
         <Transition name="page-fade" mode="out-in">
             <main class="mx-auto max-w-[1500px] lg:px-6 lg:py-5">
               <div class="lg:grid lg:grid-cols-12 lg:gap-8 lg:rounded-xl lg:border lg:border-border lg:bg-card lg:p-6">
-                <section class="relative aspect-[4/3] overflow-hidden bg-muted lg:col-span-5 lg:aspect-square lg:self-start lg:rounded-xl">
-                    <img
-                        :src="service.main_image || service.images?.[0]?.url || '/images/Maketu1.png'"
-                        :alt="service.name"
-                        class="h-full w-full object-cover"
-                        loading="lazy"
-                        :style="`view-transition-name: service-img-${service.id}`"
-                    />
-                    <Link :href="route('services.index')" class="absolute left-3 top-3 lg:hidden">
-                        <Button variant="ghost" size="icon" class="h-9 w-9 rounded-full bg-card/90 text-foreground shadow">
-                            <ArrowLeft class="h-4 w-4" />
-                        </Button>
-                    </Link>
-                    <Badge class="absolute right-3 top-3 rounded-full bg-orange/90 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-md">
-                        {{ t('servicesPage.serviceLabel') }}
-                    </Badge>
-                </section>
+                <!-- ── Galerie ── -->
+                <div class="lg:col-span-5">
+                    <div class="lg:sticky lg:top-[124px] lg:flex lg:gap-3">
+                        <!-- Vignettes verticales (desktop) -->
+                        <div v-if="serviceImages.length > 1" class="hidden w-16 shrink-0 flex-col gap-2 lg:flex">
+                            <button
+                                v-for="(image, index) in serviceImages"
+                                :key="image.id"
+                                type="button"
+                                class="aspect-square overflow-hidden rounded-lg border-2 bg-muted"
+                                :class="activeImageIndex === index ? 'border-primary' : 'border-border hover:border-primary/50'"
+                                @mouseenter="activeImageIndex = index"
+                                @click="activeImageIndex = index"
+                            >
+                                <img :src="image.url" :alt="image.alt || service.name" class="h-full w-full object-cover" />
+                            </button>
+                        </div>
+
+                        <section
+                            class="relative aspect-square flex-1 overflow-hidden bg-muted sm:aspect-[4/3] lg:aspect-square lg:rounded-xl"
+                            @touchstart="onImageTouchStart"
+                            @touchend="onImageTouchEnd"
+                        >
+                            <img
+                                :src="currentImage"
+                                :alt="service.name"
+                                class="h-full w-full object-cover"
+                                :style="`view-transition-name: service-img-${service.id}`"
+                            />
+
+                            <template v-if="serviceImages.length > 1">
+                                <button
+                                    type="button"
+                                    class="absolute left-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-card/90 text-foreground shadow"
+                                    aria-label="Image précédente"
+                                    @click="prevImage"
+                                >
+                                    <ChevronLeft class="h-5 w-5" />
+                                </button>
+                                <button
+                                    type="button"
+                                    class="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-card/90 text-foreground shadow"
+                                    aria-label="Image suivante"
+                                    @click="nextImage"
+                                >
+                                    <ChevronRight class="h-5 w-5" />
+                                </button>
+                                <div class="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1.5 lg:hidden">
+                                    <span
+                                        v-for="(image, index) in serviceImages"
+                                        :key="image.id"
+                                        class="h-1.5 rounded-full transition-all"
+                                        :class="activeImageIndex === index ? 'w-4 bg-card' : 'w-1.5 bg-white/60'"
+                                    />
+                                </div>
+                            </template>
+
+                            <Link :href="route('services.index')" class="absolute left-3 top-3 lg:hidden">
+                                <Button variant="ghost" size="icon" class="h-9 w-9 rounded-full bg-card/90 text-foreground shadow">
+                                    <ArrowLeft class="h-4 w-4" />
+                                </Button>
+                            </Link>
+                            <Badge class="absolute right-3 top-3 rounded-full bg-orange/90 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-md">
+                                {{ t('servicesPage.serviceLabel') }}
+                            </Badge>
+                        </section>
+                    </div>
+
+                    <!-- Vignettes horizontales (mobile) -->
+                    <div v-if="serviceImages.length > 1" class="flex gap-2 overflow-x-auto bg-card px-4 py-2.5 lg:hidden">
+                        <button
+                            v-for="(image, index) in serviceImages"
+                            :key="image.id"
+                            type="button"
+                            class="h-14 w-14 shrink-0 overflow-hidden rounded-lg border-2"
+                            :class="activeImageIndex === index ? 'border-primary' : 'border-transparent'"
+                            @click="activeImageIndex = index"
+                        >
+                            <img :src="image.url" :alt="image.alt || service.name" class="h-full w-full object-cover" />
+                        </button>
+                    </div>
+                </div>
 
                 <section class="space-y-3 bg-card px-4 py-4 lg:col-span-7 lg:bg-transparent lg:p-0">
                     <p class="text-[13px] leading-none text-shop-light">

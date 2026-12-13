@@ -52,8 +52,12 @@
             @if ($order->user?->email){{ $order->user->email }}@endif
         </td>
         <td>
-            <div class="section">Livraison</div>
-            {{ $order->delivery_address ?: '—' }}
+            <div class="section">{{ $order->isPickup() ? 'Retrait en boutique' : 'Livraison' }}</div>
+            @if ($order->isPickup())
+                {{ $order->shop?->name }}<br>{{ $order->shop?->fullAddress() }}
+            @else
+                {{ $order->delivery_address ?: '—' }}
+            @endif
         </td>
     </tr></table>
 
@@ -81,8 +85,19 @@
     </table>
 
     <table class="totals">
-        <tr><td>Sous-total</td><td class="num">{{ number_format($subtotal, 0, ',', ' ') }} FCFA</td></tr>
-        <tr class="grand"><td>Total payé</td><td class="num">{{ number_format($total, 0, ',', ' ') }} FCFA</td></tr>
+        <tr><td>Articles</td><td class="num">{{ number_format($subtotal, 0, ',', ' ') }} FCFA</td></tr>
+        @if ($order->shop_id)
+            @if (!$order->isPickup())
+                <tr><td>Livraison</td><td class="num">{{ number_format($order->delivery_fee, 0, ',', ' ') }} FCFA</td></tr>
+            @endif
+            <tr><td>Frais de service</td><td class="num">{{ number_format($order->service_fee, 0, ',', ' ') }} FCFA</td></tr>
+            <tr class="grand"><td>Payé en ligne</td><td class="num">{{ number_format($order->amount_online, 0, ',', ' ') }} FCFA</td></tr>
+            @if ($order->cash_due > 0)
+                <tr><td>À régler à la livraison</td><td class="num">{{ number_format($order->cash_due, 0, ',', ' ') }} FCFA</td></tr>
+            @endif
+        @else
+            <tr class="grand"><td>Total payé</td><td class="num">{{ number_format($total, 0, ',', ' ') }} FCFA</td></tr>
+        @endif
     </table>
 
     <div class="footer">

@@ -41,7 +41,9 @@ const act = (id, action) =>
             </div>
 
             <div class="rounded-md border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100">
-                Le virement s'effectue depuis le tableau de bord Fapshi. Marquez ensuite la demande comme remboursée ici.
+                Le client n'a pas confirmé la réception dans les délais. Vérifiez la photo de livraison de la boutique :
+                si la livraison n'est pas prouvée, effectuez le virement depuis le tableau de bord Fapshi puis confirmez ici
+                (la commande est annulée et le vendeur ne sera pas payé). Les frais de service restent à la plateforme.
             </div>
 
             <div class="flex flex-wrap gap-2">
@@ -81,12 +83,30 @@ const act = (id, action) =>
                                 À rembourser sur {{ r.phone_number ?? '—' }}
                                 <span v-if="r.transaction_id">— transaction {{ r.transaction_id }}</span>
                             </p>
+                            <p class="text-xs text-muted-foreground">
+                                Boutique : {{ r.shop_name ?? '—' }}<span v-if="r.shop_phone"> ({{ r.shop_phone }})</span>
+                                — {{ r.fulfillment === 'pickup' ? 'retrait en boutique' : 'livraison' }},
+                                {{ r.payment_mode === 'cod' ? 'paiement à la livraison' : 'payé en ligne' }}
+                            </p>
+                            <p class="text-xs text-muted-foreground">
+                                Payé en ligne : {{ money(r.amount_paid) }} — frais de service conservés : {{ money(r.service_fee_kept) }}
+                            </p>
                             <p v-if="r.admin_notes" class="mt-1 text-xs text-muted-foreground">Note : {{ r.admin_notes }}</p>
+
+                            <div class="mt-3">
+                                <a v-if="r.delivery_proof_url" :href="r.delivery_proof_url" target="_blank" rel="noopener" class="inline-flex items-center gap-3">
+                                    <img :src="r.delivery_proof_url" alt="Photo de livraison" class="h-20 w-20 rounded-md border border-border object-cover" />
+                                    <span class="text-xs text-muted-foreground">Photo de livraison<br />déposée le {{ datetime(r.delivery_proof_at) }}</span>
+                                </a>
+                                <p v-else class="inline-flex rounded-md bg-destructive/10 px-2 py-1 text-xs font-medium text-destructive">
+                                    Aucune photo de livraison déposée par la boutique
+                                </p>
+                            </div>
                         </div>
 
                         <div v-if="r.status === 'pending'" class="flex shrink-0 flex-wrap gap-2">
                             <Button size="sm" @click="open = open === `ok-${r.id}` ? null : `ok-${r.id}`">
-                                <Check class="mr-1.5 h-4 w-4" /> Marquer remboursée
+                                <Check class="mr-1.5 h-4 w-4" /> Rembourser
                             </Button>
                             <Button size="sm" variant="outline" @click="open = open === `no-${r.id}` ? null : `no-${r.id}`">
                                 <X class="mr-1.5 h-4 w-4" /> Refuser

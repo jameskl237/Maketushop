@@ -1,6 +1,7 @@
 <script setup>
 import SupplierLayout from '@/Layouts/SupplierLayout.vue';
 import FormAiAssistant from '@/components/supplier/FormAiAssistant.vue';
+import ImagesField from '@/components/supplier/ImagesField.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -14,8 +15,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Head, router, useForm } from '@inertiajs/vue3';
-import { Pencil, Plus, Trash2 } from 'lucide-vue-next';
-import { ref } from 'vue';
+import { ImageOff, Pencil, Plus, Trash2 } from 'lucide-vue-next';
+import { computed, ref } from 'vue';
 
 const props = defineProps({
     services: { type: Array, default: () => [] },
@@ -25,6 +26,11 @@ const props = defineProps({
 
 const dialogOpen = ref(false);
 const editingId = ref(null);
+const editingService = computed(() => props.services.find((s) => s.id === editingId.value) ?? null);
+const principal = ref(null);
+
+const thumbnail = (service) => service.medias?.find((m) => m.is_principal)?.full_url ?? service.medias?.[0]?.full_url ?? null;
+const mediaError = computed(() => form.errors.medias || Object.entries(form.errors).find(([key]) => key.startsWith('medias.'))?.[1] || '');
 
 // Assistant IA : remis à zéro à chaque ouverture du formulaire.
 const aiFilled = ref([]);
@@ -45,12 +51,16 @@ const form = useForm({
     city: '',
     is_active: true,
     category_id: null,
+    medias: [],
+    removed_media_ids: [],
 });
 
 const openCreate = () => {
     editingId.value = null;
     form.reset();
     form.shop_id = props.shops[0]?.id ?? null;
+    form.clearErrors();
+    principal.value = null;
     resetAi();
     dialogOpen.value = true;
 };
@@ -66,21 +76,36 @@ const openEdit = (service) => {
     form.city = service.city ?? '';
     form.is_active = Boolean(service.is_active);
     form.category_id = service.category_id ?? null;
+    form.medias = [];
+    form.removed_media_ids = [];
+    form.clearErrors();
+    principal.value = null;
     resetAi();
     dialogOpen.value = true;
 };
 
 const submit = () => {
+    const p = principal.value;
+    const options = {
+        preserveScroll: true,
+        forceFormData: true,
+        onSuccess: () => { dialogOpen.value = false; },
+    };
+
+    form.transform((data) => ({
+        ...data,
+        quote_only: data.quote_only ? 1 : 0,
+        is_active: data.is_active ? 1 : 0,
+        principal_media_id: p?.kind === 'existing' ? p.id : null,
+        principal_new_index: p?.kind === 'new' ? data.medias.indexOf(p.file) : null,
+        // Envoi de fichiers : PUT simulé (multipart impossible en PUT natif).
+        ...(editingId.value ? { _method: 'put' } : {}),
+    }));
+
     if (editingId.value) {
-        form.put(route('backoffice.supplier.services.update', { service: editingId.value }), {
-            preserveScroll: true,
-            onSuccess: () => { dialogOpen.value = false; },
-        });
+        form.post(route('backoffice.supplier.services.update', { service: editingId.value }), options);
     } else {
-        form.post(route('backoffice.supplier.services.store'), {
-            preserveScroll: true,
-            onSuccess: () => { dialogOpen.value = false; },
-        });
+        form.post(route('backoffice.supplier.services.store'), options);
     }
 };
 
@@ -122,6 +147,7 @@ const destroy = (service) => {
                         <table class="min-w-[800px] text-sm">
                             <thead class="bg-muted/40">
                                 <tr class="text-left">
+                                    <th class="px-4 py-3 font-medium">Image</th>
                                     <th class="px-4 py-3 font-medium">Titre</th>
                                     <th class="px-4 py-3 font-medium">Boutique</th>
                                     <th class="px-4 py-3 font-medium">Catégorie</th>
@@ -132,6 +158,18 @@ const destroy = (service) => {
                             </thead>
                             <tbody>
                                 <tr v-for="service in services" :key="service.id" class="border-t border-border">
+                                    <td class="px-4 py-3">
+                                        <img
+                                            v-if="thumbnail(service)"
+                                            :src="thumbnail(service)"
+                                            :alt="service.title"
+                                            class="h-12 w-12 rounded-md border border-border object-cover"
+                                        />
+                                        <div v-else class="flex h-12 w-12 items-center justify-center rounded-md border border-dashed border-border text-muted-foreground">
+                                            <ImageOff class="h-4 w-4" />
+                                        </div>
+                                        <span v-if="service.medias?.length > 1" class="mt-1 block text-[10px] text-muted-foreground">{{ service.medias.length }} images</span>
+                                    </td>
                                     <td class="px-4 py-3 font-medium">{{ service.title }}</td>
                                     <td class="px-4 py-3">{{ service.shop?.name || '-' }}</td>
                                     <td class="px-4 py-3">{{ service.category?.name || '-' }}</td>
@@ -176,7 +214,19 @@ const destroy = (service) => {
                             :shop-id="form.shop_id"
                             :form="form"
                             :modes="editingId ? ['improve', 'image', 'voice'] : ['suggest', 'image', 'voice']"
+                            attach-photo
                         />
+
+                        <div class="space-y-1.5">
+                            <Label>Images du service</Label>
+                            <ImagesField
+                                v-model:files="form.medias"
+                                v-model:removed-ids="form.removed_media_ids"
+                                v-model:principal="principal"
+                                :existing="editingService?.medias ?? []"
+                                :error="mediaError"
+                            />
+                        </div>
 
                         <div v-if="!editingId" class="space-y-1.5">
                             <Label>Boutique</Label>

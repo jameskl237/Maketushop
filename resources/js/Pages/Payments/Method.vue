@@ -1,433 +1,411 @@
 <script setup>
 import StoreFooter from '@/components/shop/StoreFooter.vue';
-import InputError from '@/components/InputError.vue';
-import InputLabel from '@/components/InputLabel.vue';
-import TextInput from '@/components/TextInput.vue';
 import ProductsNavbar from '@/components/products/layout/ProductsNavbar.vue';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useCartStore } from '@/stores/cart';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { ArrowLeft, Check, CreditCard, Loader2, Lock, MapPin, User, Phone, ArrowRight, Banknote, Globe } from 'lucide-vue-next';
-import { computed, onMounted, ref } from 'vue';
-import { useI18n } from 'vue-i18n';
+import {
+    AlertTriangle,
+    ArrowLeft,
+    Banknote,
+    Check,
+    Loader2,
+    Lock,
+    MapPin,
+    Minus,
+    Phone,
+    Plus,
+    ShieldCheck,
+    Store,
+    Truck,
+    User,
+} from 'lucide-vue-next';
+import { computed, onMounted, ref, watch } from 'vue';
 
+/**
+ * Commande sur la plateforme, une boutique à la fois, sur une seule page :
+ *   1. livraison ou retrait en boutique ;
+ *   2. coordonnées ;
+ *   3. tout payer maintenant, ou payer à la livraison (frais de livraison en ligne) ;
+ * le montant en ligne reçoit les frais de service (4 %), calculés comme côté serveur.
+ */
 const props = defineProps({
-    context: {
-        type: String,
-        required: true,
-    },
-    product: {
-        type: Object,
-        default: null,
-    },
-    methods: {
-        type: Array,
-        default: () => [],
-    },
+    context: { type: String, required: true },
+    shop: { type: Object, required: true },
+    product: { type: Object, default: null },
+    checkout: { type: Object, required: true },
 });
 
-const { t } = useI18n();
-const cartStore = useCartStore();
 const page = usePage();
-const authUser = computed(() => page.props.auth.user);
+const cartStore = useCartStore();
+const authUser = computed(() => page.props.auth?.user);
 
-const currentStep = ref(1);
-const selectedMethod = ref(null);
+const isCart = computed(() => props.context === 'cart');
+const quantity = ref(1);
+
+onMounted(() => {
+    if (isCart.value) cartStore.hydrateFromServer();
+});
+
+// Lignes commandées : le produit seul, ou les produits de cette boutique dans le panier.
+const lines = computed(() => {
+    if (!isCart.value) {
+        return props.product
+            ? [{ id: props.product.id, name: props.product.name, image: props.product.image, price: props.product.price, quantity: quantity.value }]
+            : [];
+    }
+
+    return cartStore.items
+        .filter((item) => (item.type ?? 'product') === 'product' && Number(item.shop?.id) === Number(props.shop.id))
+        .map((item) => ({ id: item.id, name: item.name, image: item.image, price: Number(item.price) || 0, quantity: item.quantity }));
+});
 
 const form = ref({
     first_name: authUser.value?.name?.split(' ')[0] || '',
     last_name: authUser.value?.name?.split(' ').slice(1).join(' ') || '',
-    delivery_address: '',
     phone_number: authUser.value?.phone || '',
+    delivery_address: '',
+    fulfillment: 'delivery',
+    payment_mode: 'online',
 });
 
-const formatPrice = (value) =>
-    new Intl.NumberFormat('fr-FR', {
-        style: 'currency',
-        currency: page.props.currency || 'XAF',
-        maximumFractionDigits: 0,
-    }).format(value);
+const isDelivery = computed(() => form.value.fulfillment === 'delivery');
 
-onMounted(() => {
-    // Le récapitulatif lit le panier local : on réaligne d'abord les lignes
-    // dont le prix est inexploitable, sinon le total afficherait 0.
-    if (props.context === 'cart') cartStore.hydrateFromServer();
+// Le paiement à la livraison n'existe qu'avec une livraison.
+watch(isDelivery, (delivery) => {
+    if (!delivery) form.value.payment_mode = 'online';
 });
 
-const isCart = computed(() => props.context === 'cart');
-const cartItems = computed(() => cartStore.items);
-const cartTotal = computed(() => cartStore.totalAmount);
-const cartItemsCount = computed(() => cartStore.itemsCount);
-// Une ligne au prix non résolu fausserait le total affiché : on le signale
-// plutôt que d'annoncer un montant erroné pendant la réhydratation.
-const hasUnpricedItems = computed(() => cartStore.hasUnpricedItems);
+const feePercent = computed(() => Number(props.checkout.fee_percent) || 0);
+const serviceFee = (base) => Math.round((base * feePercent.value) / 100);
 
-const isFormValid = computed(() => {
-    return form.value.first_name && form.value.last_name && form.value.delivery_address && form.value.phone_number;
+const pricing = computed(() => {
+    const subtotal = lines.value.reduce((sum, line) => sum + line.price * line.quantity, 0);
+    const deliveryFee = isDelivery.value ? Math.max(0, Number(props.shop.delivery_fee) || 0) : 0;
+    const cod = isDelivery.value && form.value.payment_mode === 'cod';
+    const onlineBase = cod ? deliveryFee : subtotal + deliveryFee;
+    const fee = serviceFee(onlineBase);
+
+    return {
+        subtotal,
+        deliveryFee,
+        fee,
+        online: onlineBase + fee,
+        cash: cod ? subtotal : 0,
+        cod,
+    };
 });
 
-const canSubmit = computed(() => {
-    if (currentStep.value === 1) return isFormValid.value;
-    if (currentStep.value === 2 && !selectedMethod.value) return false;
-    return true;
+const fcfa = (value) => `${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(Math.round(value || 0))} FCFA`;
+
+const missing = computed(() => {
+    const list = [];
+    if (!form.value.first_name.trim()) list.push('prénom');
+    if (!form.value.last_name.trim()) list.push('nom');
+    if (!form.value.phone_number.trim()) list.push('téléphone');
+    if (isDelivery.value && !form.value.delivery_address.trim()) list.push('adresse de livraison');
+    return list;
 });
 
-const nextStep = () => {
-    if (currentStep.value === 1 && isFormValid.value) {
-        currentStep.value = 2;
-        // Un seul mode proposé : inutile de le faire cliquer.
-        if (!selectedMethod.value && props.methods.length === 1) {
-            selectedMethod.value = props.methods[0];
-        }
-    }
-};
+const needsGateway = computed(() => pricing.value.online > 0);
+const blocked = computed(() => !lines.value.length || (needsGateway.value && !props.checkout.online_available));
+const canSubmit = computed(() => !missing.value.length && !blocked.value);
 
-const isOnline = computed(() => selectedMethod.value?.key === 'online');
-const onlineOffered = computed(() => props.methods.some((m) => m.key === 'online'));
-
-const prevStep = () => {
-    if (currentStep.value === 2) {
-        currentStep.value = 1;
-    }
-};
-
-const methodIcon = (key) => {
-    if (key === 'cod') return Banknote;
-    return Globe;
-};
-
-const processing = ref(false);
-const STEP_ONE_FIELDS = ['first_name', 'last_name', 'delivery_address', 'phone_number'];
-// Erreurs de validation et message flash renvoyés par le checkout.
 const errorMessages = computed(() => {
     const messages = Object.values(page.props.errors ?? {});
     const flashError = page.props.flash?.error;
     return flashError ? [flashError, ...messages] : messages;
 });
 
-const submitPayment = () => {
-    if (processing.value || !canSubmit.value || currentStep.value !== 2) return;
+const processing = ref(false);
+const showMissing = ref(false);
 
-    const payload = {
-        payment_channel: selectedMethod.value.channel,
-        ...form.value
+const submit = () => {
+    if (processing.value) return;
+    if (!canSubmit.value) {
+        showMissing.value = true;
+        document.getElementById('checkout-details')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+    }
+
+    const payload = { ...form.value };
+    if (!isDelivery.value) payload.delivery_address = null;
+
+    const options = {
+        preserveScroll: true,
+        onStart: () => { processing.value = true; },
+        onFinish: () => { processing.value = false; },
     };
 
     if (isCart.value) {
-        payload.items = cartItems.value.map((item) => ({
-            id: item.id,
-            quantity: item.quantity,
-        }));
-        router.post(route('checkout.cart'), payload, {
-            ...visitOptions,
-            // Commande enregistrée : le panier local ne doit plus la reproposer.
-            onSuccess: (successPage) => {
-                if (!Object.keys(successPage.props.errors ?? {}).length && !successPage.props.flash?.error) {
-                    cartStore.clear();
-                }
+        router.post(route('checkout.cart'), {
+            ...payload,
+            shop_id: props.shop.id,
+            items: lines.value.map((line) => ({ id: line.id, quantity: line.quantity })),
+        }, {
+            ...options,
+            // Commande créée : ces articles quittent le panier local.
+            onSuccess: (next) => {
+                if (Object.keys(next.props.errors ?? {}).length || next.props.flash?.error) return;
+                lines.value.forEach((line) => cartStore.removeItem(line.id));
             },
         });
         return;
     }
 
-    router.post(route('checkout.product', { product: props.product.id }), payload, visitOptions);
+    router.post(route('checkout.product', { product: props.product.id }), { ...payload, quantity: quantity.value }, options);
 };
 
-const visitOptions = {
-    preserveScroll: true,
-    onStart: () => { processing.value = true; },
-    onFinish: () => { processing.value = false; },
-    onError: (errors) => {
-        // Une erreur sur nom / adresse / téléphone se corrige à l'étape 1.
-        if (Object.keys(errors).some((key) => STEP_ONE_FIELDS.includes(key))) {
-            currentStep.value = 1;
-        }
-    },
-};
+const ctaLabel = computed(() => {
+    if (pricing.value.online === 0) return 'Confirmer la commande';
+    return `Payer ${fcfa(pricing.value.online)}`;
+});
+
+const backUrl = computed(() => (isCart.value ? route('cart.index') : route('products.buy', { product: props.product.id })));
 </script>
 
 <template>
-    <Head :title="t('payments.methodTitle')" />
+    <Head title="Finaliser la commande" />
 
-    <div class="min-h-screen bg-background">
+    <div class="min-h-screen bg-muted/30">
         <ProductsNavbar />
 
-        <main class="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
-            <div v-if="errorMessages.length" class="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive" role="alert">
-                <p v-for="(message, index) in errorMessages" :key="index">{{ message }}</p>
-            </div>
-            <div class="flex items-center justify-between">
-                <Link
-                    v-if="currentStep === 1"
-                    :href="isCart ? route('cart.index') : route('products.buy', { product: product.id })"
-                    class="inline-flex items-center gap-2 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-                >
+        <main class="mx-auto max-w-5xl px-4 pb-40 pt-4 sm:px-6 lg:px-8 lg:pb-12">
+            <div class="mb-4 flex items-center gap-3">
+                <Link :href="backUrl" class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border bg-card hover:bg-muted" aria-label="Retour">
                     <ArrowLeft class="h-4 w-4" />
-                    {{ t('payments.back') }}
                 </Link>
-                <button
-                    v-else
-                    type="button"
-                    @click="prevStep"
-                    class="inline-flex items-center gap-2 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-                >
-                    <ArrowLeft class="h-4 w-4" />
-                    {{ t('payments.previous') }}
-                </button>
-
-                <div class="flex items-center gap-4">
-                    <div class="flex items-center gap-2">
-                        <span :class="['flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold', currentStep >= 1 ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground']">1</span>
-                        <span :class="['text-xs font-medium hidden sm:inline', currentStep >= 1 ? 'text-foreground' : 'text-muted-foreground']">{{ t('payments.step1') }}</span>
-                    </div>
-                    <div class="h-px w-8 bg-muted"></div>
-                    <div class="flex items-center gap-2">
-                        <span :class="['flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold', currentStep === 2 ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground']">2</span>
-                        <span :class="['text-xs font-medium hidden sm:inline', currentStep === 2 ? 'text-foreground' : 'text-muted-foreground']">{{ t('payments.step2') }}</span>
-                    </div>
+                <div class="min-w-0">
+                    <h1 class="text-xl font-bold leading-tight sm:text-2xl">Finaliser la commande</h1>
+                    <p class="flex items-center gap-1.5 truncate text-sm text-muted-foreground">
+                        <Store class="h-3.5 w-3.5 shrink-0" /> {{ shop.name }}
+                    </p>
                 </div>
             </div>
 
-            <div class="grid gap-6 lg:grid-cols-[1fr_340px]">
-                <section class="space-y-6">
-                    <div v-if="currentStep === 1" class="space-y-4">
-                        <div>
-                            <h1 class="text-2xl font-bold">{{ t('payments.deliveryInfo') }}</h1>
-                            <p class="mt-1 text-sm text-muted-foreground">{{ t('payments.deliverySubtitle') }}</p>
-                        </div>
+            <div v-if="errorMessages.length" class="mb-4 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive" role="alert">
+                <p v-for="(message, index) in errorMessages" :key="index">{{ message }}</p>
+            </div>
 
-                        <Card>
-                            <CardContent class="pt-6">
-                                <div class="grid gap-4 sm:grid-cols-2">
-                                    <div class="space-y-2">
-                                        <InputLabel for="first_name" :value="t('payments.firstName')" />
-                                        <div class="relative">
-                                            <User class="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                                            <TextInput
-                                                id="first_name"
-                                                v-model="form.first_name"
-                                                type="text"
-                                                class="block w-full pl-10"
-                                                required
-                                                autocomplete="given-name"
-                                            />
-                                        </div>
-                                    </div>
-
-                                    <div class="space-y-2">
-                                        <InputLabel for="last_name" :value="t('payments.lastName')" />
-                                        <div class="relative">
-                                            <User class="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                                            <TextInput
-                                                id="last_name"
-                                                v-model="form.last_name"
-                                                type="text"
-                                                class="block w-full pl-10"
-                                                required
-                                                autocomplete="family-name"
-                                            />
-                                        </div>
-                                    </div>
-
-                                    <div class="space-y-2 sm:col-span-2">
-                                        <InputLabel for="delivery_address" :value="t('payments.deliveryAddress')" />
-                                        <div class="relative">
-                                            <MapPin class="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                                            <TextInput
-                                                id="delivery_address"
-                                                v-model="form.delivery_address"
-                                                type="text"
-                                                class="block w-full pl-10"
-                                                required
-                                                :placeholder="t('auth.exampleAddress')"
-                                            />
-                                        </div>
-                                    </div>
-
-                                    <div class="space-y-2 sm:col-span-2">
-                                        <InputLabel for="phone_number" :value="t('payments.phoneNumber')" />
-                                        <div class="relative">
-                                            <Phone class="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                                            <TextInput
-                                                id="phone_number"
-                                                v-model="form.phone_number"
-                                                type="tel"
-                                                inputmode="tel"
-                                                autocomplete="tel-national"
-                                                class="block w-full pl-10 text-base tracking-wider"
-                                                required
-                                                placeholder="6XXXXXXXX"
-                                            />
-                                        </div>
-                                    </div>
-                                </div>
-                            </CardContent>
-                        </Card>
-
-                        <div class="flex justify-end">
-                            <Button size="lg" :disabled="!isFormValid" @click="nextStep">
-                                {{ t('payments.next') }}
-                                <ArrowRight class="ml-2 h-4 w-4" />
-                            </Button>
-                        </div>
-                    </div>
-
-                    <div v-if="currentStep === 2" class="space-y-4">
-                        <div>
-                            <h1 class="text-2xl font-bold">{{ t('payments.methodTitle') }}</h1>
-                            <p class="mt-1 text-sm text-muted-foreground">{{ t('payments.methodSubtitle') }}</p>
-                        </div>
-
-                        <div class="grid gap-4 sm:grid-cols-2">
+            <div class="grid gap-5 lg:grid-cols-[1fr_360px] lg:items-start">
+                <div class="space-y-5">
+                    <!-- 1. Réception -->
+                    <section class="rounded-2xl border border-border bg-card p-4 sm:p-5">
+                        <h2 class="mb-3 flex items-center gap-2 font-semibold">
+                            <span class="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">1</span>
+                            Comment recevoir votre commande ?
+                        </h2>
+                        <div class="grid gap-3 sm:grid-cols-2">
                             <button
-                                v-for="method in methods"
-                                :key="method.key"
                                 type="button"
-                                :class="[
-                                    'relative rounded-xl border bg-card p-5 text-left transition-all hover:border-primary/60 hover:shadow-md',
-                                    selectedMethod?.key === method.key ? 'border-primary ring-2 ring-primary/10 shadow-sm' : 'border-border',
-                                ]"
-                                @click="selectedMethod = method"
+                                :class="['relative flex items-start gap-3 rounded-xl border p-4 text-left transition', isDelivery ? 'border-primary bg-primary/5 ring-2 ring-primary/15' : 'border-border hover:border-primary/50']"
+                                :aria-pressed="isDelivery"
+                                @click="form.fulfillment = 'delivery'"
                             >
-                                <span
-                                    v-if="selectedMethod?.key === method.key"
-                                    class="absolute right-4 top-4 inline-flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground"
-                                >
-                                    <Check class="h-4 w-4" />
+                                <Truck class="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+                                <span class="min-w-0">
+                                    <span class="block font-semibold">Se faire livrer</span>
+                                    <span class="block text-sm text-muted-foreground">
+                                        {{ shop.delivery_fee > 0 ? `Frais de livraison : ${fcfa(shop.delivery_fee)}` : 'Livraison offerte par la boutique' }}
+                                    </span>
                                 </span>
-                                <div class="flex h-16 w-full items-center justify-center rounded-lg bg-muted/30 p-2">
-                                    <img v-if="method.image" :src="method.image" :alt="method.name" class="h-full max-w-full object-contain" />
-                                    <component v-else :is="methodIcon(method.key)" class="h-10 w-10 text-muted-foreground" />
-                                </div>
-                                <span class="mt-4 block text-lg font-bold">{{ method.name }}</span>
-                                <span class="mt-1 block text-sm text-muted-foreground">{{ method.description }}</span>
+                                <Check v-if="isDelivery" class="absolute right-3 top-3 h-4 w-4 text-primary" />
+                            </button>
+                            <button
+                                type="button"
+                                :class="['relative flex items-start gap-3 rounded-xl border p-4 text-left transition', !isDelivery ? 'border-primary bg-primary/5 ring-2 ring-primary/15' : 'border-border hover:border-primary/50']"
+                                :aria-pressed="!isDelivery"
+                                @click="form.fulfillment = 'pickup'"
+                            >
+                                <Store class="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+                                <span class="min-w-0">
+                                    <span class="block font-semibold">Retrait en boutique</span>
+                                    <span class="block text-sm text-muted-foreground">Gratuit · {{ shop.address || shop.city || 'adresse envoyée après paiement' }}</span>
+                                </span>
+                                <Check v-if="!isDelivery" class="absolute right-3 top-3 h-4 w-4 text-primary" />
                             </button>
                         </div>
-
-                        <p v-if="!onlineOffered" class="text-sm text-muted-foreground">
-                            {{ t('payments.onlineUnavailable') }}
+                        <p v-if="!isDelivery" class="mt-3 flex items-start gap-2 text-xs text-muted-foreground">
+                            <MapPin class="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                            Après le paiement, vous recevez la localisation de la boutique et vous la prévenez sur WhatsApp.
                         </p>
+                    </section>
 
-                        <div
-                            v-if="isOnline"
-                            class="flex gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4 text-sm"
-                        >
-                            <Lock class="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                            <div class="space-y-1">
-                                <p class="font-semibold">{{ t('payments.fapshiInfoTitle') }}</p>
-                                <p class="text-muted-foreground">{{ t('payments.fapshiInfo') }}</p>
-                            </div>
+                    <!-- 2. Coordonnées -->
+                    <section id="checkout-details" class="scroll-mt-20 rounded-2xl border border-border bg-card p-4 sm:p-5">
+                        <h2 class="mb-3 flex items-center gap-2 font-semibold">
+                            <span class="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">2</span>
+                            Vos coordonnées
+                        </h2>
+                        <div class="grid gap-3 sm:grid-cols-2">
+                            <label class="block space-y-1.5">
+                                <span class="text-sm font-medium">Prénom</span>
+                                <div class="relative">
+                                    <User class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                                    <input v-model="form.first_name" type="text" autocomplete="given-name" class="h-11 w-full rounded-lg border border-input bg-background pl-10 pr-3 text-base focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20" />
+                                </div>
+                            </label>
+                            <label class="block space-y-1.5">
+                                <span class="text-sm font-medium">Nom</span>
+                                <div class="relative">
+                                    <User class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                                    <input v-model="form.last_name" type="text" autocomplete="family-name" class="h-11 w-full rounded-lg border border-input bg-background pl-10 pr-3 text-base focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20" />
+                                </div>
+                            </label>
+                            <label class="block space-y-1.5 sm:col-span-2">
+                                <span class="text-sm font-medium">Téléphone (WhatsApp)</span>
+                                <div class="relative">
+                                    <Phone class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                                    <input v-model="form.phone_number" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="6XXXXXXXX" class="h-11 w-full rounded-lg border border-input bg-background pl-10 pr-3 text-base tracking-wider focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20" />
+                                </div>
+                            </label>
+                            <label v-if="isDelivery" class="block space-y-1.5 sm:col-span-2">
+                                <span class="text-sm font-medium">Adresse de livraison</span>
+                                <div class="relative">
+                                    <MapPin class="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                                    <textarea v-model="form.delivery_address" rows="2" autocomplete="street-address" placeholder="Quartier, repère, ville (ex. : Bastos, face pharmacie, Yaoundé)" class="w-full resize-none rounded-lg border border-input bg-background py-2.5 pl-10 pr-3 text-base focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20" />
+                                </div>
+                            </label>
                         </div>
-                        <div
-                            v-else-if="selectedMethod?.key === 'cod'"
-                            class="flex gap-3 rounded-xl border border-border bg-muted/30 p-4 text-sm text-muted-foreground"
-                        >
-                            <Banknote class="mt-0.5 h-4 w-4 shrink-0" />
-                            <p>{{ t('payments.codInfo') }}</p>
-                        </div>
+                        <p v-if="showMissing && missing.length" class="mt-3 text-sm text-destructive">
+                            À compléter : {{ missing.join(', ') }}.
+                        </p>
+                    </section>
 
-                        <div class="flex justify-between pt-4">
-                            <Button variant="outline" @click="prevStep">
-                                {{ t('payments.previous') }}
-                            </Button>
+                    <!-- 3. Quand payer -->
+                    <section v-if="isDelivery" class="rounded-2xl border border-border bg-card p-4 sm:p-5">
+                        <h2 class="mb-3 flex items-center gap-2 font-semibold">
+                            <span class="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">3</span>
+                            Quand payer ?
+                        </h2>
+                        <div class="space-y-3">
+                            <button
+                                type="button"
+                                :class="['relative flex w-full items-start gap-3 rounded-xl border p-4 text-left transition', form.payment_mode === 'online' ? 'border-primary bg-primary/5 ring-2 ring-primary/15' : 'border-border hover:border-primary/50']"
+                                @click="form.payment_mode = 'online'"
+                            >
+                                <Lock class="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+                                <span class="min-w-0 flex-1">
+                                    <span class="block font-semibold">Tout payer maintenant</span>
+                                    <span class="block text-sm text-muted-foreground">Mobile Money. Rien à payer au livreur.</span>
+                                </span>
+                                <Check v-if="form.payment_mode === 'online'" class="absolute right-3 top-3 h-4 w-4 text-primary" />
+                            </button>
+                            <button
+                                type="button"
+                                :class="['relative flex w-full items-start gap-3 rounded-xl border p-4 text-left transition', form.payment_mode === 'cod' ? 'border-primary bg-primary/5 ring-2 ring-primary/15' : 'border-border hover:border-primary/50']"
+                                @click="form.payment_mode = 'cod'"
+                            >
+                                <Banknote class="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+                                <span class="min-w-0 flex-1">
+                                    <span class="block font-semibold">Payer à la livraison</span>
+                                    <span class="block text-sm text-muted-foreground">
+                                        Seuls les frais de livraison se paient en ligne. Les articles se règlent en main propre.
+                                    </span>
+                                </span>
+                                <Check v-if="form.payment_mode === 'cod'" class="absolute right-3 top-3 h-4 w-4 text-primary" />
+                            </button>
+                        </div>
+                    </section>
+
+                    <div class="flex gap-3 rounded-2xl border border-primary/20 bg-primary/5 p-4 text-sm">
+                        <ShieldCheck class="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+                        <div class="space-y-1 text-muted-foreground">
+                            <p class="font-semibold text-foreground">Achat protégé par MaketuShop</p>
+                            <p>
+                                La boutique n'est payée qu'après votre confirmation de réception. Sans réception
+                                {{ checkout.refund_after_days }} jours après le paiement, vous pouvez demander un remboursement
+                                (hors frais de service de {{ feePercent }} %).
+                            </p>
                         </div>
                     </div>
-                </section>
+                </div>
 
-                <aside class="space-y-6">
-                    <Card class="sticky top-6">
-                        <CardHeader class="pb-3">
-                            <CardTitle class="flex items-center gap-2 text-base">
-                                <CreditCard class="h-4 w-4 text-primary" />
-                                {{ t('payments.summary') }}
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent class="space-y-4">
-                            <div v-if="isCart" class="space-y-3">
-                                <div v-if="!cartItems.length" class="rounded-md border border-dashed border-border p-4 text-sm text-muted-foreground">
-                                    {{ t('cartPage.empty') }}
+                <!-- Récapitulatif -->
+                <aside class="lg:sticky lg:top-20">
+                    <div class="rounded-2xl border border-border bg-card p-4 sm:p-5">
+                        <h2 class="mb-3 font-semibold">Récapitulatif</h2>
+
+                        <p v-if="!lines.length" class="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">
+                            Aucun article de cette boutique dans votre panier.
+                        </p>
+
+                        <ul v-else class="space-y-3">
+                            <li v-for="line in lines" :key="line.id" class="flex items-center gap-3">
+                                <img :src="line.image || '/images/Maketu1.png'" :alt="line.name" class="h-14 w-14 shrink-0 rounded-lg object-cover" />
+                                <div class="min-w-0 flex-1">
+                                    <p class="line-clamp-2 text-sm font-medium leading-snug">{{ line.name }}</p>
+                                    <p class="text-xs text-muted-foreground">{{ fcfa(line.price) }}<span v-if="isCart"> × {{ line.quantity }}</span></p>
                                 </div>
-                                <div v-else class="space-y-3">
-                                    <div
-                                        v-for="item in cartItems"
-                                        :key="item.id"
-                                        class="flex items-start justify-between gap-3 text-sm"
-                                    >
-                                        <span class="line-clamp-2 leading-relaxed">{{ item.name }} <span class="text-muted-foreground">x{{ item.quantity }}</span></span>
-                                        <span class="font-semibold">{{ formatPrice((Number(item.price) || 0) * item.quantity) }}</span>
-                                    </div>
+                                <div v-if="!isCart" class="flex items-center rounded-full border border-border">
+                                    <button type="button" class="flex h-8 w-8 items-center justify-center disabled:opacity-40" :disabled="quantity <= 1" aria-label="Diminuer" @click="quantity--">
+                                        <Minus class="h-3.5 w-3.5" />
+                                    </button>
+                                    <span class="w-6 text-center text-sm font-semibold">{{ quantity }}</span>
+                                    <button type="button" class="flex h-8 w-8 items-center justify-center disabled:opacity-40" :disabled="quantity >= 99" aria-label="Augmenter" @click="quantity++">
+                                        <Plus class="h-3.5 w-3.5" />
+                                    </button>
                                 </div>
-                                <div class="border-t border-border pt-4">
-                                    <div class="flex items-center justify-between">
-                                        <span class="text-sm text-muted-foreground">{{ t('dashboard.client.items', { count: cartItemsCount }) }}</span>
-                                        <span class="text-xl font-black text-primary">{{ formatPrice(cartTotal) }}</span>
-                                    </div>
-                                    <p v-if="hasUnpricedItems" class="mt-2 text-xs text-amber-600">
-                                        Actualisation des prix en cours… Le montant débité sera celui du catalogue.
-                                    </p>
-                                </div>
+                                <span v-else class="text-sm font-semibold">{{ fcfa(line.price * line.quantity) }}</span>
+                            </li>
+                        </ul>
+
+                        <dl class="mt-4 space-y-2 border-t border-border pt-4 text-sm">
+                            <div class="flex justify-between">
+                                <dt class="text-muted-foreground">Articles</dt>
+                                <dd>{{ fcfa(pricing.subtotal) }}</dd>
                             </div>
-
-                            <div v-else class="space-y-4">
-                                <div class="flex items-start gap-3">
-                                    <img :src="product.image || '/images/Maketu1.png'" alt="Produit" class="h-20 w-20 rounded-lg object-cover shadow-sm" />
-                                    <div class="flex-1 min-w-0">
-                                        <p class="font-bold truncate">{{ product.name }}</p>
-                                        <p class="text-sm text-muted-foreground truncate">{{ product.shop_name }}</p>
-                                        <div class="mt-1 font-bold text-primary">
-                                            {{ formatPrice(product.price) }}
-                                        </div>
-                                    </div>
-                                </div>
+                            <div v-if="isDelivery" class="flex justify-between">
+                                <dt class="text-muted-foreground">Livraison</dt>
+                                <dd>{{ pricing.deliveryFee > 0 ? fcfa(pricing.deliveryFee) : 'Offerte' }}</dd>
                             </div>
-
-                            <div v-if="currentStep === 2" class="rounded-lg bg-muted/50 p-3 space-y-2 text-xs">
-                                <div class="flex items-center gap-2 text-muted-foreground font-semibold uppercase tracking-wider">
-                                    <MapPin class="h-3 w-3" />
-                                    {{ t('payments.deliveryInfo') }}
-                                </div>
-                                <p class="font-medium">{{ form.first_name }} {{ form.last_name }}</p>
-                                <p class="text-muted-foreground">{{ form.delivery_address }}</p>
-                                <p class="text-muted-foreground">{{ form.phone_number }}</p>
+                            <div class="flex justify-between">
+                                <dt class="text-muted-foreground">Frais de service ({{ feePercent }} %)</dt>
+                                <dd>{{ fcfa(pricing.fee) }}</dd>
                             </div>
+                            <div class="flex items-baseline justify-between border-t border-border pt-3">
+                                <dt class="font-semibold">À payer maintenant</dt>
+                                <dd class="text-xl font-black text-primary">{{ fcfa(pricing.online) }}</dd>
+                            </div>
+                            <div v-if="pricing.cod" class="flex items-baseline justify-between rounded-lg bg-amber-50 px-3 py-2 text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
+                                <dt class="font-medium">À la livraison (espèces)</dt>
+                                <dd class="font-bold">{{ fcfa(pricing.cash) }}</dd>
+                            </div>
+                        </dl>
 
-                            <Button 
-                                class="w-full h-12 text-base font-bold shadow-lg shadow-primary/20 transition-all hover:shadow-primary/30 active:scale-[0.98]" 
-                                :disabled="processing || !canSubmit || (currentStep === 2 && !selectedMethod)" 
-                                @click="currentStep === 1 ? nextStep() : submitPayment()"
-                            >
-                                <template v-if="currentStep === 1">
-                                    {{ t('payments.next') }}
-                                    <ArrowRight class="ml-2 h-4 w-4" />
-                                </template>
-                                <template v-else-if="processing && isOnline">
-                                    <Loader2 class="mr-2 h-4 w-4 animate-spin" />
-                                    {{ t('payments.redirecting') }}
-                                </template>
-                                <template v-else-if="selectedMethod?.key === 'cod'">
-                                    <Banknote class="mr-2 h-4 w-4" />
-                                    {{ t('payments.payCod') }}
-                                </template>
-                                <template v-else>
-                                    <Lock class="mr-2 h-4 w-4" />
-                                    {{ t('payments.payOnline') }}
-                                </template>
-                            </Button>
+                        <p v-if="needsGateway && !checkout.online_available" class="mt-4 flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
+                            <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0" />
+                            Le paiement en ligne est momentanément indisponible. Réessayez plus tard.
+                        </p>
 
-                            <p class="text-[11px] text-center text-muted-foreground px-2">
-                                En cliquant sur continuer, vous acceptez nos conditions générales de vente et notre politique de confidentialité.
-                            </p>
-                        </CardContent>
-                    </Card>
-
-                    <div class="flex items-center justify-center gap-4 text-muted-foreground opacity-50 grayscale hover:grayscale-0 transition-all">
-                         <img src="/images/payments/mtn-momo.svg" class="h-6" alt="MTN" />
-                         <img src="/images/payments/orange-money.svg" class="h-6" alt="Orange" />
+                        <Button class="mt-4 hidden h-12 w-full text-base font-bold lg:flex" :disabled="processing || blocked" @click="submit">
+                            <Loader2 v-if="processing" class="mr-2 h-4 w-4 animate-spin" />
+                            <Lock v-else class="mr-2 h-4 w-4" />
+                            {{ processing ? 'Redirection…' : ctaLabel }}
+                        </Button>
+                        <div class="mt-3 hidden items-center justify-center gap-3 opacity-70 lg:flex">
+                            <img src="/images/payments/mtn-momo.svg" class="h-6" alt="MTN Mobile Money" />
+                            <img src="/images/payments/orange-money.svg" class="h-6" alt="Orange Money" />
+                        </div>
                     </div>
                 </aside>
             </div>
         </main>
+
+        <!-- Barre de paiement fixe (mobile) -->
+        <div class="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] backdrop-blur lg:hidden">
+            <div class="mx-auto flex max-w-5xl items-center gap-3">
+                <div class="min-w-0 flex-1">
+                    <p class="text-xs text-muted-foreground">{{ pricing.cod ? `+ ${fcfa(pricing.cash)} à la livraison` : 'Total à payer' }}</p>
+                    <p class="truncate text-lg font-black text-primary">{{ fcfa(pricing.online) }}</p>
+                </div>
+                <Button class="h-12 shrink-0 px-6 text-base font-bold" :disabled="processing || blocked" @click="submit">
+                    <Loader2 v-if="processing" class="mr-2 h-4 w-4 animate-spin" />
+                    {{ processing ? 'Patientez…' : pricing.online === 0 ? 'Confirmer' : 'Payer' }}
+                </Button>
+            </div>
+        </div>
+
         <StoreFooter />
     </div>
 </template>

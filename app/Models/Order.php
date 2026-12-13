@@ -18,11 +18,11 @@ class Order extends Model
     const STATUS_DELIVERED = 'delivered';      // réception confirmée par le client
     const STATUS_CANCELLED = 'cancelled';
 
-    /** Délai après paiement au bout duquel l'annulation est proposée au client. */
-    const CANCELLATION_OFFER_HOURS = 72;
+    const FULFILLMENT_DELIVERY = 'delivery';
+    const FULFILLMENT_PICKUP = 'pickup';
 
-    /** Délai supplémentaire après un refus d'annulation avant annulation d'office. */
-    const AUTO_CANCEL_DAYS = 7;
+    const PAYMENT_MODE_ONLINE = 'online';
+    const PAYMENT_MODE_COD = 'cod';
 
     const VENDOR_STATUS_PENDING = 'pending';
     const VENDOR_STATUS_ACCEPTED = 'accepted';
@@ -33,6 +33,17 @@ class Order extends Model
     protected $fillable = [
         'order_number',
         'user_id',
+        'shop_id',
+        'fulfillment',
+        'payment_mode',
+        'subtotal',
+        'delivery_fee',
+        'service_fee',
+        'amount_online',
+        'cash_due',
+        'vendor_notified_at',
+        'refund_notice_at',
+        'auto_confirmed_at',
         'customer_first_name',
         'customer_last_name',
         'delivery_address',
@@ -67,6 +78,14 @@ class Order extends Model
         'total_price' => 'decimal:2',
         'platform_fee' => 'integer',
         'vendor_amount' => 'integer',
+        'subtotal' => 'integer',
+        'delivery_fee' => 'integer',
+        'service_fee' => 'integer',
+        'amount_online' => 'integer',
+        'cash_due' => 'integer',
+        'vendor_notified_at' => 'datetime',
+        'refund_notice_at' => 'datetime',
+        'auto_confirmed_at' => 'datetime',
         'vendor_accepted_at' => 'datetime',
         'vendor_preparing_at' => 'datetime',
         'vendor_shipped_at' => 'datetime',
@@ -96,6 +115,11 @@ class Order extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function shop(): BelongsTo
+    {
+        return $this->belongsTo(Shop::class);
     }
 
     public function products(): BelongsToMany
@@ -160,16 +184,51 @@ class Order extends Model
         return $this->isPaid() && $this->isInProgress() && $this->hasDeliveryProof();
     }
 
-    /** Date à laquelle l'annulation devient proposable au client. */
-    public function cancellationOfferableAt(): ?\Illuminate\Support\Carbon
+    public function isPickup(): bool
     {
-        return $this->paid_at?->copy()->addHours(self::CANCELLATION_OFFER_HOURS);
+        return $this->fulfillment === self::FULFILLMENT_PICKUP;
     }
 
-    /** Date de l'annulation d'office si le client a refusé d'annuler. */
-    public function autoCancelAt(): ?\Illuminate\Support\Carbon
+    public function isCashOnDelivery(): bool
     {
-        return $this->cancellation_declined_at?->copy()->addDays(self::AUTO_CANCEL_DAYS);
+        return $this->payment_mode === self::PAYMENT_MODE_COD;
+    }
+
+    /** Montant remboursable : ce qui a été payé en ligne, hors frais de service. */
+    public function refundableAmount(): int
+    {
+        return max(0, (int) $this->amount_online - (int) $this->service_fee);
+    }
+
+    /** Date à partir de laquelle le client peut demander un remboursement. */
+    public function refundAvailableAt(): ?\Illuminate\Support\Carbon
+    {
+        return $this->paid_at?->copy()->addDays((int) config('payments.refund_after_days', 7));
+    }
+
+    /** Date de clôture automatique, une fois la photo de livraison déposée. */
+    public function autoConfirmAt(): ?\Illuminate\Support\Carbon
+    {
+        return $this->delivery_proof_at?->copy()->addDays((int) config('payments.auto_confirm_after_days', 7));
+    }
+
+    public function hasPendingRefund(): bool
+    {
+        return $this->refundRequest?->isPending() ?? false;
+    }
+
+    /**
+     * Le client peut demander un remboursement : commande payée, toujours en
+     * cours, délai écoulé, rien à rembourser déjà en attente ou refusé, et un
+     * montant payé en ligne à rembourser.
+     */
+    public function canRequestRefund(): bool
+    {
+        return $this->isPaid()
+            && $this->isInProgress()
+            && $this->refundRequest === null
+            && $this->refundableAmount() > 0
+            && $this->refundAvailableAt()?->isPast();
     }
 
     public function scopeAwaitingDelivery($query)

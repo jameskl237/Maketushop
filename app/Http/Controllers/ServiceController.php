@@ -196,6 +196,7 @@ class ServiceController extends Controller
     {
         $images = $service->medias
             ->where('type', 'image')
+            ->sortBy([['is_principal', 'desc'], ['id', 'asc']])
             ->values()
             ->map(fn ($media) => [
                 'id' => $media->id,

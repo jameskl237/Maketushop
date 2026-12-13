@@ -18,13 +18,38 @@ class Shop extends Model
         'description',
         'city',
         'district',
+        'address',
+        'maps_url',
         'phone',
+        'delivery_fee',
         'logo',
         'banner',
         'user_id',
     ];
 
     protected $appends = ['logo_url', 'banner_url'];
+
+    protected $casts = [
+        'delivery_fee' => 'integer',
+    ];
+
+    /** Lien Google Maps : celui fourni par le vendeur, sinon une recherche sur l'adresse. */
+    public function mapsLink(): string
+    {
+        if (filled($this->maps_url)) {
+            return $this->maps_url;
+        }
+
+        $query = collect([$this->address, $this->district, $this->city, 'Cameroun'])->filter()->implode(', ');
+
+        return 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode($query);
+    }
+
+    /** Adresse lisible : repère, quartier, ville. */
+    public function fullAddress(): string
+    {
+        return collect([$this->address, $this->district, $this->city])->filter()->implode(', ');
+    }
 
     public function getLogoUrlAttribute(): ?string
     {

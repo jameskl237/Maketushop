@@ -32,16 +32,17 @@ class PaymentCallbackController extends Controller
         $payable = $payment->payable;
 
         if ($payable instanceof Order) {
+            // La page de suivi prend le relais : message WhatsApp au vendeur,
+            // infos de la boutique, ou attente de la confirmation de Fapshi.
+            $target = route('orders.track', ['order' => $payable->id, 'placed' => 1]);
+
             if ($payment->isSuccess()) {
-                return redirect()->route('user.dashboard')
-                    ->with('success', 'Paiement réussi ! Votre commande est en cours de traitement.');
+                return redirect($target)->with('success', 'Paiement réussi ! Envoyez maintenant le message à la boutique.');
             }
             if ($payment->isPending()) {
-                return redirect()->route('user.dashboard')
-                    ->with('message', 'Paiement en cours de confirmation. Validez la demande sur votre téléphone ; votre commande sera mise à jour automatiquement.');
+                return redirect($target)->with('message', 'Paiement en cours de confirmation. Validez la demande sur votre téléphone.');
             }
-            return redirect()->route('user.dashboard')
-                ->with('error', 'Le paiement n\'a pas abouti. Veuillez réessayer.');
+            return redirect($target)->with('error', 'Le paiement n\'a pas abouti. Vous pouvez recommencer depuis la fiche du produit.');
         }
 
         if ($payable instanceof ShopSubscription) {

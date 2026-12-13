@@ -31,7 +31,10 @@ class VendorWalletService
         }
 
         if ($amount > $balance->available_balance) {
-            return ['can' => false, 'reason' => 'Solde disponible insuffisant'];
+            return ['can' => false, 'reason' => sprintf(
+                'Le montant demandé dépasse votre solde disponible (%s FCFA).',
+                number_format($balance->available_balance, 0, ',', ' ')
+            )];
         }
 
         $minWithdrawal = (int) config('payments.min_withdrawal', 500);

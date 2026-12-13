@@ -63,7 +63,8 @@ class FapshiPaymentTest extends TestCase
                 'last_name' => 'Ngono',
                 'delivery_address' => 'Akwa, Douala',
                 'phone_number' => '670000000',
-                'payment_channel' => 'fapshi',
+                'fulfillment' => 'pickup',
+                'payment_mode' => 'online',
             ], ['X-Inertia' => 'true']);
 
         return [$buyer, $response];
@@ -95,8 +96,8 @@ class FapshiPaymentTest extends TestCase
                     'transId' => 'll7J2fl4',
                     'status' => 'SUCCESSFUL',
                     'medium' => 'orange money',
-                    'amount' => 5000,
-                    'revenue' => 4850,
+                    'amount' => 5200,
+                    'revenue' => 5044,
                     'externalId' => $payment->transaction_id,
                 ]);
             },
@@ -111,13 +112,14 @@ class FapshiPaymentTest extends TestCase
         $payment = Payment::firstOrFail();
         $this->assertSame('fapshi', $payment->provider);
         $this->assertSame('ll7J2fl4', $payment->provider_reference);
-        $this->assertSame(5000, $payment->amount);
+        // Prix + 4 % de frais de service.
+        $this->assertSame(5200, $payment->amount);
 
         Http::assertSent(function (HttpRequest $request) use ($payment) {
             return $request->url() === 'https://sandbox.fapshi.com/initiate-pay'
                 && $request->header('apiuser')[0] === 'test-user'
                 && $request->header('apikey')[0] === 'test-key'
-                && $request['amount'] === 5000
+                && $request['amount'] === 5200
                 && $request['externalId'] === $payment->transaction_id
                 && str_contains($request['redirectUrl'], '/payments/callback');
         });
@@ -149,7 +151,7 @@ class FapshiPaymentTest extends TestCase
                 'transId' => 'tr4ns',
             ]),
             'sandbox.fapshi.com/payment-status/*' => function () use (&$status) {
-                return Http::response(['transId' => 'tr4ns', 'status' => $status, 'amount' => 5000]);
+                return Http::response(['transId' => 'tr4ns', 'status' => $status, 'amount' => 5200]);
             },
         ]);
 

@@ -4,21 +4,31 @@ namespace App\Services\Order;
 
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\Shop;
 use App\Models\User;
 use App\Models\VendorBalance;
-use App\Models\VendorWalletTransaction;
-use App\Notifications\CancellationOfferedNotification;
+use App\Notifications\DeliveryProofSubmittedNotification;
 use App\Notifications\OrderConfirmedVendorNotification;
 use App\Notifications\OrderPaidClientNotification;
 use App\Notifications\OrderPaidVendorNotification;
 use App\Services\Receipt\ReceiptService;
+use App\Support\OrderPricing;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
+/**
+ * Cycle de vie d'une commande (une boutique par commande) :
+ *
+ *   pending ──paiement──> in_progress ──photo du vendeur + confirmation client──> delivered
+ *                              │                 (ou clôture d'office 7 j après la photo)
+ *                              └──demande de remboursement acceptée par l'admin──> cancelled
+ *
+ * Le montant payé en ligne, hors frais de service, part en séquestre chez le
+ * vendeur et n'est disponible qu'une fois la commande livrée.
+ */
 class OrderService
 {
     public const VENDOR_STATUS_PENDING = 'pending';
@@ -27,39 +37,81 @@ class OrderService
     public const VENDOR_STATUS_SHIPPED = 'shipped';
     public const VENDOR_STATUS_DELIVERED = 'delivered';
 
-    public const PLATFORM_FEE_PERCENT = 10;
+    /** Commission des commandes antérieures au modèle « frais de service client ». */
+    private const LEGACY_FEE_PERCENT = 10;
 
-    public function createOrder(int $userId, array $delivery, array $items, string $paymentMethod = 'online'): Order
-    {
-        return DB::transaction(function () use ($userId, $delivery, $items, $paymentMethod) {
-            $reference = $this->generateOrderNumber();
+    /**
+     * @param  array{first_name:string,last_name:string,phone_number:string,delivery_address?:?string}  $customer
+     * @param  array<int, array{product_id:int, quantity:int}>  $items
+     */
+    public function createOrder(
+        int $userId,
+        Shop $shop,
+        array $customer,
+        array $items,
+        string $fulfillment = OrderPricing::FULFILLMENT_DELIVERY,
+        string $paymentMode = OrderPricing::MODE_ONLINE,
+    ): Order {
+        return DB::transaction(function () use ($userId, $shop, $customer, $items, $fulfillment, $paymentMode) {
+            $products = Product::whereIn('id', collect($items)->pluck('product_id'))->get()->keyBy('id');
 
-            $totalPrice = collect($items)->sum(fn ($item) => (float) $item['price'] * (int) $item['quantity']);
-            $totalQty = collect($items)->sum('quantity');
+            $lines = collect($items)
+                ->groupBy('product_id')
+                ->map(function ($rows, $productId) use ($products, $shop) {
+                    $product = $products->get((int) $productId);
+
+                    if (!$product || (int) $product->shop_id !== $shop->id) {
+                        throw new \InvalidArgumentException('Tous les articles doivent provenir de la même boutique.');
+                    }
+
+                    return [
+                        'product' => $product,
+                        'quantity' => max(1, (int) $rows->sum('quantity')),
+                        'price' => (int) round((float) $product->price),
+                    ];
+                })
+                ->values();
+
+            if ($lines->isEmpty()) {
+                throw new \InvalidArgumentException('La commande est vide.');
+            }
+
+            $subtotal = (int) $lines->sum(fn ($line) => $line['price'] * $line['quantity']);
+            $pricing = OrderPricing::compute($subtotal, (int) $shop->delivery_fee, $fulfillment, $paymentMode);
+            $isCod = $paymentMode === OrderPricing::MODE_COD && $fulfillment === OrderPricing::FULFILLMENT_DELIVERY;
 
             $order = Order::create([
-                'order_number' => $reference,
+                'order_number' => $this->generateOrderNumber(),
                 'user_id' => $userId,
-                'customer_first_name' => $delivery['first_name'],
-                'customer_last_name' => $delivery['last_name'],
-                'delivery_address' => $delivery['delivery_address'],
-                'phone_number' => $delivery['phone_number'],
-                'total_products' => $totalQty,
-                'total_price' => $totalPrice,
+                'shop_id' => $shop->id,
+                'customer_first_name' => $customer['first_name'],
+                'customer_last_name' => $customer['last_name'],
+                'phone_number' => $customer['phone_number'],
+                'delivery_address' => $fulfillment === OrderPricing::FULFILLMENT_DELIVERY
+                    ? ($customer['delivery_address'] ?? '')
+                    : 'Retrait en boutique',
+                'fulfillment' => $fulfillment,
+                'payment_mode' => $isCod ? OrderPricing::MODE_COD : OrderPricing::MODE_ONLINE,
+                'total_products' => (int) $lines->sum('quantity'),
+                'total_price' => $pricing['total'],
+                'subtotal' => $pricing['subtotal'],
+                'delivery_fee' => $pricing['delivery_fee'],
+                'service_fee' => $pricing['service_fee'],
+                'amount_online' => $pricing['amount_online'],
+                'cash_due' => $pricing['cash_due'],
                 'status' => Order::STATUS_PENDING,
                 'is_paid' => false,
                 'is_delivered' => false,
-                'payment_method' => $paymentMethod === 'cod' ? 'cod' : 'fapshi',
+                'payment_method' => 'fapshi',
                 'vendor_status' => self::VENDOR_STATUS_PENDING,
                 'platform_fee' => 0,
                 'vendor_amount' => 0,
             ]);
 
-            foreach ($items as $item) {
-                $product = Product::findOrFail($item['product_id']);
-                $order->products()->attach($product->id, [
-                    'quantity' => $item['quantity'],
-                    'price' => $item['price'],
+            foreach ($lines as $line) {
+                $order->products()->attach($line['product']->id, [
+                    'quantity' => $line['quantity'],
+                    'price' => $line['price'],
                 ]);
             }
 
@@ -68,32 +120,49 @@ class OrderService
     }
 
     /**
-     * Paiement validé : la commande passe « en cours », l'argent du vendeur part
-     * en escrow, le reçu est généré et les deux parties sont notifiées.
+     * Paiement validé : la commande passe « en cours », la part du vendeur part
+     * en séquestre, le reçu est généré et les deux parties sont notifiées.
      *
-     * Idempotent : un second webhook ne recrédite pas l'escrow.
+     * Idempotent : un second webhook ne recrédite pas le séquestre.
      */
     public function markAsPaid(Order $order): void
     {
-        if ($order->isPaid()) {
+        $credited = DB::transaction(function () use ($order) {
+            $order = Order::whereKey($order->id)->lockForUpdate()->first();
+
+            if (!$order || $order->isPaid()) {
+                return null;
+            }
+
+            $order->update([
+                'is_paid' => true,
+                'paid_at' => now(),
+                'status' => Order::STATUS_IN_PROGRESS,
+            ]);
+
+            return $this->creditVendorPendingBalance($order);
+        });
+
+        if ($credited === null) {
             return;
         }
 
-        $order->update([
-            'is_paid' => true,
-            'paid_at' => now(),
-            'status' => Order::STATUS_IN_PROGRESS,
-        ]);
-
-        $credited = $this->creditVendorPendingBalance($order);
-
+        $order = $order->fresh();
         $this->generateReceipt($order);
-        $this->notifyPayment($order->fresh(), $credited);
+        $this->notifyPayment($order, $credited);
+    }
+
+    /** Le client a ouvert le message WhatsApp prérempli destiné au vendeur. */
+    public function markVendorNotified(Order $order): void
+    {
+        if ($order->isPaid() && !$order->vendor_notified_at) {
+            $order->update(['vendor_notified_at' => now()]);
+        }
     }
 
     /**
-     * Le vendeur atteste la livraison en déposant une photo. Cela ne libère pas
-     * l'escrow : seule la confirmation du client le fait.
+     * Le vendeur atteste la livraison (ou la remise en boutique) avec une photo.
+     * Le séquestre n'est libéré qu'à la confirmation du client.
      */
     public function attachDeliveryProof(Order $order, int $vendorId, UploadedFile $photo): void
     {
@@ -110,9 +179,8 @@ class OrderService
         }
 
         $path = $photo->store('delivery-proofs', 'public');
-
-        // Une nouvelle preuve remplace la précédente : on ne garde pas d'orphelin.
         $previous = $order->delivery_proof_path;
+        $isFirstProof = !$order->hasDeliveryProof();
 
         $order->update([
             'delivery_proof_path' => $path,
@@ -121,16 +189,21 @@ class OrderService
             'vendor_delivered_at' => now(),
         ]);
 
+        // Une nouvelle preuve remplace la précédente : pas de fichier orphelin.
         if ($previous && $previous !== $path) {
             Storage::disk('public')->delete($previous);
+        }
+
+        if ($isFirstProof) {
+            $order->user?->notify(new DeliveryProofSubmittedNotification($order->fresh()));
         }
     }
 
     /**
-     * Le client confirme avoir reçu sa commande : statut « livrée » et
-     * libération de l'escrow vers le solde disponible des vendeurs.
+     * Le client confirme la réception : commande « livrée » et séquestre versé
+     * sur le solde disponible du vendeur. $automatic : clôture d'office.
      */
-    public function confirmReceptionByClient(Order $order): void
+    public function confirmReceptionByClient(Order $order, bool $automatic = false): void
     {
         if ($order->isDelivered()) {
             return;
@@ -140,15 +213,20 @@ class OrderService
             throw new \RuntimeException(
                 $order->hasDeliveryProof()
                     ? 'Cette commande ne peut pas être confirmée'
-                    : 'Le vendeur n\'a pas encore déposé sa preuve de livraison'
+                    : 'Le vendeur n\'a pas encore déposé sa photo de livraison'
             );
         }
 
-        $released = DB::transaction(function () use ($order) {
+        if ($order->hasPendingRefund()) {
+            throw new \RuntimeException('Une demande de remboursement est en cours d\'examen pour cette commande');
+        }
+
+        $released = DB::transaction(function () use ($order, $automatic) {
             $order->update([
                 'status' => Order::STATUS_DELIVERED,
                 'is_delivered' => true,
                 'client_confirmed_at' => now(),
+                'auto_confirmed_at' => $automatic ? now() : null,
                 'escrow_released_at' => now(),
             ]);
 
@@ -156,62 +234,22 @@ class OrderService
         });
 
         foreach ($released as $vendorId => $amount) {
-            $this->notifyVendor($vendorId, new OrderConfirmedVendorNotification($order->fresh(), $amount));
+            $this->notifyVendor($vendorId, new OrderConfirmedVendorNotification($order->fresh(), $amount, $automatic));
         }
     }
 
-    /** Propose au client d'annuler après le délai sans livraison confirmée. */
-    public function offerCancellation(Order $order): void
+    /** Clôture d'office : photo déposée depuis le délai, client silencieux. */
+    public function autoConfirm(Order $order): bool
     {
-        if ($order->cancellation_offered_at || !$order->isInProgress()) {
-            return;
+        $order->loadMissing('refundRequest');
+
+        if ($order->isDelivered() || $order->hasPendingRefund() || !$order->autoConfirmAt()?->isPast()) {
+            return false;
         }
 
-        $order->update(['cancellation_offered_at' => now()]);
-        $order->user?->notify(new CancellationOfferedNotification($order->fresh()));
-    }
+        $this->confirmReceptionByClient($order, automatic: true);
 
-    /** Le client refuse d'annuler : on repart pour le délai d'attente final. */
-    public function declineCancellation(Order $order): void
-    {
-        if (!$order->cancellation_offered_at) {
-            throw new \RuntimeException('Aucune annulation n\'a été proposée pour cette commande');
-        }
-
-        if (!$order->isInProgress()) {
-            throw new \RuntimeException('Cette commande n\'est plus en cours');
-        }
-
-        $order->update(['cancellation_declined_at' => now()]);
-    }
-
-    private function generateReceipt(Order $order): void
-    {
-        try {
-            app(ReceiptService::class)->refresh($order);
-        } catch (\Throwable $e) {
-            // Un reçu manquant ne doit jamais bloquer l'encaissement : il sera
-            // régénéré à la demande au premier téléchargement.
-            Log::warning('Order.receipt_generation_failed', [
-                'order_id' => $order->id,
-                'error' => $e->getMessage(),
-            ]);
-        }
-    }
-
-    /** @param array<int,int> $credited  montant en escrow par vendeur */
-    private function notifyPayment(Order $order, array $credited): void
-    {
-        $order->user?->notify(new OrderPaidClientNotification($order));
-
-        foreach ($credited as $vendorId => $amount) {
-            $this->notifyVendor($vendorId, new OrderPaidVendorNotification($order, $amount));
-        }
-    }
-
-    private function notifyVendor(int $vendorId, $notification): void
-    {
-        User::find($vendorId)?->notify($notification);
+        return true;
     }
 
     public function acceptByVendor(Order $order, int $vendorId): void
@@ -250,52 +288,51 @@ class OrderService
         ]);
     }
 
-    /**
-     * @deprecated Le vendeur atteste désormais la livraison via attachDeliveryProof(),
-     *             et c'est la confirmation du client qui clôture la commande.
-     */
-    public function markAsDelivered(Order $order, int $vendorId): void
+    /** Commandes visibles par un vendeur : celles de ses boutiques (et les anciennes multi-boutiques). */
+    public function vendorOrdersQuery(int $vendorId)
     {
-        throw new \RuntimeException(
-            'Déposez une photo de livraison : la commande sera clôturée par la confirmation du client.'
-        );
+        $shopIds = Shop::where('user_id', $vendorId)->pluck('id');
+
+        return Order::query()->where(function ($query) use ($vendorId, $shopIds) {
+            $query->whereIn('shop_id', $shopIds)
+                ->orWhere(fn ($legacy) => $legacy->whereNull('shop_id')
+                    ->whereHas('products', fn ($q) => $q->where('user_id', $vendorId)));
+        });
     }
 
-    public function getVendorOrders(int $vendorId, ?string $vendorStatus = null)
+    public function vendorOwns(Order $order, int $vendorId): bool
     {
-        $query = Order::whereHas('products', function ($q) use ($vendorId) {
-            $q->where('user_id', $vendorId);
-        })->with(['products' => function ($q) use ($vendorId) {
-            $q->where('user_id', $vendorId);
-        }, 'user']);
-
-        if ($vendorStatus) {
-            $query->where('vendor_status', $vendorStatus);
+        if ($order->shop_id) {
+            return (int) $order->shop?->user_id === $vendorId;
         }
 
-        return $query->latest()->paginate(20);
+        return $order->products()->where('user_id', $vendorId)->exists();
     }
 
     /**
-     * Répartition du montant d'une commande entre ses vendeurs, après commission.
+     * Répartition du paiement en ligne entre vendeurs et plateforme.
      *
-     * Les quantités et prix se lisent sur $product->pivot : Laravel réserve le
-     * préfixe « pivot_ » et vide les colonnes ainsi aliasées dans un select.
-     *
-     * @return array<int,array{subtotal:float,fee:int,vendor_amount:int}>
+     * @return array<int,array{fee:int,vendor_amount:int}>
      */
     private function vendorShares(Order $order): array
     {
+        if ($order->shop_id) {
+            $vendorId = (int) $order->shop?->user_id;
+
+            return $vendorId ? [$vendorId => [
+                'fee' => (int) $order->service_fee,
+                'vendor_amount' => $order->refundableAmount(),
+            ]] : [];
+        }
+
+        // Anciennes commandes : commission prélevée sur la part de chaque vendeur.
         $shares = [];
 
         foreach ($order->products()->get()->groupBy('user_id') as $vendorId => $products) {
-            $subtotal = $products->sum(
-                fn ($p) => (float) $p->pivot->price * (int) $p->pivot->quantity
-            );
-            $fee = (int) round($subtotal * self::PLATFORM_FEE_PERCENT / 100);
+            $subtotal = $products->sum(fn ($p) => (float) $p->pivot->price * (int) $p->pivot->quantity);
+            $fee = (int) round($subtotal * self::LEGACY_FEE_PERCENT / 100);
 
             $shares[(int) $vendorId] = [
-                'subtotal' => $subtotal,
                 'fee' => $fee,
                 'vendor_amount' => (int) round($subtotal - $fee),
             ];
@@ -304,40 +341,51 @@ class OrderService
         return $shares;
     }
 
-    /** @return array<int,int> montant mis en escrow, par identifiant de vendeur */
+    /** Exposé pour les remboursements : même répartition, en sens inverse. */
+    public function vendorSharesFor(Order $order): array
+    {
+        return $this->vendorShares($order);
+    }
+
+    /** @return array<int,int> montant mis en séquestre, par vendeur */
     private function creditVendorPendingBalance(Order $order): array
     {
         $credited = [];
+        $fees = 0;
+        $vendorTotal = 0;
 
         foreach ($this->vendorShares($order) as $vendorId => $share) {
-            $order->update([
-                'platform_fee' => $order->platform_fee + $share['fee'],
-                'vendor_amount' => $order->vendor_amount + $share['vendor_amount'],
-            ]);
-
-            VendorBalance::initForUser($vendorId)->addPending(
-                $share['vendor_amount'],
-                "Commande #{$order->order_number} (en attente de livraison)",
-                $order
-            );
-
+            $fees += $share['fee'];
+            $vendorTotal += $share['vendor_amount'];
             $credited[$vendorId] = $share['vendor_amount'];
+
+            if ($share['vendor_amount'] > 0) {
+                VendorBalance::initForUser($vendorId)->addPending(
+                    $share['vendor_amount'],
+                    "Commande #{$order->order_number} (en attente de livraison)",
+                    $order
+                );
+            }
         }
+
+        $order->update(['platform_fee' => $fees, 'vendor_amount' => $vendorTotal]);
 
         return $credited;
     }
 
-    /** @return array<int,int> montant libéré, par identifiant de vendeur */
+    /** @return array<int,int> montant libéré, par vendeur */
     private function releaseEscrowToVendor(Order $order): array
     {
         $released = [];
 
         foreach ($this->vendorShares($order) as $vendorId => $share) {
-            VendorBalance::initForUser($vendorId)->releaseToAvailable(
-                $share['vendor_amount'],
-                "Libération du paiement - Commande #{$order->order_number}",
-                $order
-            );
+            if ($share['vendor_amount'] > 0) {
+                VendorBalance::initForUser($vendorId)->releaseToAvailable(
+                    $share['vendor_amount'],
+                    "Paiement libéré - Commande #{$order->order_number}",
+                    $order
+                );
+            }
 
             $released[$vendorId] = $share['vendor_amount'];
         }
@@ -345,10 +393,33 @@ class OrderService
         return $released;
     }
 
-    /** Exposé pour les annulations : même répartition, en sens inverse. */
-    public function vendorSharesFor(Order $order): array
+    private function generateReceipt(Order $order): void
     {
-        return $this->vendorShares($order);
+        try {
+            app(ReceiptService::class)->refresh($order);
+        } catch (\Throwable $e) {
+            // Un reçu manquant ne bloque jamais l'encaissement : il est
+            // régénéré au premier téléchargement.
+            Log::warning('Order.receipt_generation_failed', [
+                'order_id' => $order->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
+    }
+
+    /** @param array<int,int> $credited */
+    private function notifyPayment(Order $order, array $credited): void
+    {
+        $order->user?->notify(new OrderPaidClientNotification($order));
+
+        foreach (array_keys($credited) as $vendorId) {
+            $this->notifyVendor($vendorId, new OrderPaidVendorNotification($order));
+        }
+    }
+
+    private function notifyVendor(int $vendorId, $notification): void
+    {
+        User::find($vendorId)?->notify($notification);
     }
 
     private function generateOrderNumber(): string

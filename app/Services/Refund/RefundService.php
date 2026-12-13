@@ -6,80 +6,106 @@ use App\Models\Order;
 use App\Models\RefundRequest;
 use App\Models\User;
 use App\Models\VendorBalance;
-use App\Notifications\OrderCancelledNotification;
+use App\Notifications\RefundDecidedNotification;
 use App\Notifications\RefundRequestedAdminNotification;
+use App\Notifications\RefundRequestedVendorNotification;
 use App\Services\Order\OrderService;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Annulation d'une commande payée et suivi du remboursement.
+ * Remboursements.
  *
- * Le virement est effectué à la main par l'administration depuis le back-office
- * Fapshi ; ce service ne fait qu'ouvrir, tracer et clôturer la demande.
+ * Sans réception confirmée 7 jours après le paiement, le client peut demander
+ * un remboursement. L'administration tranche au vu de la photo de livraison :
+ *   - acceptée : la commande est annulée, le séquestre du vendeur repris, et
+ *     le client remboursé du montant payé en ligne HORS frais de service
+ *     (virement effectué depuis le tableau de bord Fapshi) ;
+ *   - refusée : la commande suit son cours.
  */
 class RefundService
 {
-    public const REASON_CLIENT = 'annulée par le client';
-    public const REASON_AUTOMATIC = 'délai de livraison dépassé';
+    public const REASON_NOT_RECEIVED = 'commande non reçue';
 
-    /**
-     * Annule la commande, reprend l'escrow du vendeur et ouvre la demande
-     * de remboursement destinée à l'admin.
-     */
-    public function cancelAndRefund(Order $order, string $reason, bool $automatic = false): RefundRequest
+    public function __construct(private OrderService $orders) {}
+
+    public function request(Order $order, User $client, ?string $reason = null): RefundRequest
     {
-        if (!$order->isPaid()) {
-            throw new \RuntimeException('Une commande non payée n\'a pas à être remboursée');
+        $order->loadMissing(['refundRequest', 'shop', 'payment']);
+
+        if ($order->user_id !== $client->id) {
+            throw new \RuntimeException('Cette commande ne vous appartient pas');
         }
 
-        if ($order->isDelivered()) {
-            throw new \RuntimeException('Une commande déjà confirmée comme livrée ne peut plus être annulée');
+        if (!$order->canRequestRefund()) {
+            throw new \RuntimeException(match (true) {
+                $order->refundRequest !== null => 'Une demande de remboursement existe déjà pour cette commande',
+                !$order->isPaid() => 'Cette commande n\'a pas été payée',
+                !$order->isInProgress() => 'Cette commande n\'est plus en cours',
+                $order->refundableAmount() <= 0 => 'Aucun montant payé en ligne à rembourser pour cette commande',
+                default => sprintf(
+                    'Vous pourrez demander un remboursement à partir du %s',
+                    $order->refundAvailableAt()?->format('d/m/Y à H:i')
+                ),
+            });
         }
 
-        if ($order->isCancelled()) {
-            throw new \RuntimeException('Cette commande est déjà annulée');
-        }
+        $refund = RefundRequest::create([
+            'order_id' => $order->id,
+            'user_id' => $client->id,
+            'amount' => $order->refundableAmount(),
+            'currency' => config('payments.currency', 'XAF'),
+            'status' => RefundRequest::STATUS_PENDING,
+            'reason' => filled($reason) ? trim($reason) : self::REASON_NOT_RECEIVED,
+            'phone_number' => $order->phone_number,
+            'transaction_id' => $order->payment?->transaction_id,
+        ]);
 
-        $refund = DB::transaction(function () use ($order, $reason) {
-            $order->update([
-                'status' => Order::STATUS_CANCELLED,
-                'cancelled_at' => now(),
-                'cancellation_reason' => $reason,
-                'is_delivered' => false,
-            ]);
+        User::whereIn('role', [User::ROLE_ADMIN, User::ROLE_SUPERADMIN])
+            ->get()
+            ->each
+            ->notify(new RefundRequestedAdminNotification($refund->load(['order', 'user'])));
 
-            $this->reverseVendorEscrow($order);
-
-            return RefundRequest::create([
-                'order_id' => $order->id,
-                'user_id' => $order->user_id,
-                'amount' => (int) round((float) $order->total_price),
-                'currency' => config('payments.currency', 'XAF'),
-                'status' => RefundRequest::STATUS_PENDING,
-                'reason' => $reason,
-                'phone_number' => $order->phone_number,
-                'transaction_id' => $order->payment?->transaction_id,
-            ]);
-        });
-
-        $order->user?->notify(new OrderCancelledNotification($order->fresh(), $reason, $automatic));
-        $this->notifyAdmins($refund->load(['order', 'user']));
+        $order->shop?->user?->notify(new RefundRequestedVendorNotification($order));
 
         return $refund;
     }
 
+    /** L'admin a effectué le virement : la commande est annulée et le séquestre repris. */
     public function markAsRefunded(RefundRequest $refund, User $admin, ?string $notes = null): void
     {
-        if (!$refund->isPending()) {
-            throw new \RuntimeException('Cette demande a déjà été traitée');
-        }
+        DB::transaction(function () use ($refund, $admin, $notes) {
+            $refund = RefundRequest::whereKey($refund->id)->lockForUpdate()->firstOrFail();
 
-        $refund->update([
-            'status' => RefundRequest::STATUS_REFUNDED,
-            'processed_by' => $admin->id,
-            'admin_notes' => $notes,
-            'refunded_at' => now(),
-        ]);
+            if (!$refund->isPending()) {
+                throw new \RuntimeException('Cette demande a déjà été traitée');
+            }
+
+            $order = $refund->order;
+
+            if ($order && $order->isDelivered()) {
+                throw new \RuntimeException('Cette commande est déjà livrée : le vendeur a été payé');
+            }
+
+            if ($order && !$order->isCancelled()) {
+                $order->update([
+                    'status' => Order::STATUS_CANCELLED,
+                    'cancelled_at' => now(),
+                    'cancellation_reason' => $refund->reason,
+                    'is_delivered' => false,
+                ]);
+
+                $this->reverseVendorEscrow($order);
+            }
+
+            $refund->update([
+                'status' => RefundRequest::STATUS_REFUNDED,
+                'processed_by' => $admin->id,
+                'admin_notes' => $notes,
+                'refunded_at' => now(),
+            ]);
+        });
+
+        $this->notifyDecision($refund->fresh(['order.shop.user', 'user']));
     }
 
     public function reject(RefundRequest $refund, User $admin, ?string $notes = null): void
@@ -94,36 +120,27 @@ class RefundService
             'admin_notes' => $notes,
             'rejected_at' => now(),
         ]);
+
+        $this->notifyDecision($refund->fresh(['order.shop.user', 'user']));
     }
 
-    public function pending()
-    {
-        return RefundRequest::pending()
-            ->with(['order', 'user'])
-            ->latest()
-            ->paginate(20);
-    }
-
-    /**
-     * L'argent n'a jamais été acquis au vendeur : on le retire de son escrow.
-     * Le calcul reprend exactement la répartition faite à l'encaissement.
-     */
+    /** L'argent n'a jamais été acquis au vendeur : il quitte son séquestre. */
     private function reverseVendorEscrow(Order $order): void
     {
-        foreach (app(OrderService::class)->vendorSharesFor($order) as $vendorId => $share) {
-            VendorBalance::initForUser($vendorId)->reversePending(
-                $share['vendor_amount'],
-                "Annulation - Commande #{$order->order_number}",
-                $order
-            );
+        foreach ($this->orders->vendorSharesFor($order) as $vendorId => $share) {
+            if ($share['vendor_amount'] > 0) {
+                VendorBalance::initForUser($vendorId)->reversePending(
+                    $share['vendor_amount'],
+                    "Remboursement - Commande #{$order->order_number}",
+                    $order
+                );
+            }
         }
     }
 
-    private function notifyAdmins(RefundRequest $refund): void
+    private function notifyDecision(RefundRequest $refund): void
     {
-        User::whereIn('role', [User::ROLE_ADMIN, User::ROLE_SUPERADMIN])
-            ->get()
-            ->each
-            ->notify(new RefundRequestedAdminNotification($refund));
+        $refund->user?->notify(new RefundDecidedNotification($refund));
+        $refund->order?->shop?->user?->notify(new RefundDecidedNotification($refund, forVendor: true));
     }
 }

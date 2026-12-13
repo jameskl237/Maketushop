@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useCartStore } from '@/stores/cart';
 import { Head, Link, router } from '@inertiajs/vue3';
-import { CreditCard, MessageCircle, Store } from 'lucide-vue-next';
+import { CreditCard, MessageCircle, ShieldCheck, Store } from 'lucide-vue-next';
 import { computed, onMounted, ref } from 'vue';
 import { usePage } from '@inertiajs/vue3';
 import { useI18n } from 'vue-i18n';
@@ -111,13 +111,20 @@ const showLoginPrompt = ref(false);
 const isAuthenticated = computed(() => Boolean(page.props?.auth?.user));
 const payOnlineEnabled = computed(() => Boolean(page.props?.features?.pay_online_enabled));
 
-const checkoutOnPlatform = () => {
+// Le paiement sur la plateforme se fait boutique par boutique : une commande,
+// une boutique, ses frais de livraison et son message WhatsApp.
+const loginRedirect = ref(route('checkout.cart.method'));
+const canPayGroup = (group) => Boolean(group.shop.id) && group.items.some((item) => (item.type ?? 'product') === 'product');
+
+const checkoutOnPlatform = (group) => {
+    const target = route('checkout.cart.method', { shop: group.shop.id });
+
     if (isAuthenticated.value) {
-        router.visit(route('checkout.cart.method'));
+        router.visit(target);
         return;
     }
 
-    // show a small login prompt so the user can choose to login/register first
+    loginRedirect.value = target;
     showLoginPrompt.value = true;
 };
 
@@ -215,21 +222,35 @@ onMounted(() => {
                             </CardContent>
                         </Card>
 
-                        <a
-                            v-if="shopWhatsappUrl(group)"
-                            :href="shopWhatsappUrl(group)"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            class="block"
-                        >
-                            <Button class="w-full">
-                                <MessageCircle class="mr-2 h-4 w-4" />
-                                {{ t('cartPage.whatsappOrder', { shop: group.shop.name }) }}
+                        <div class="grid gap-2 sm:grid-cols-2">
+                            <Button
+                                v-if="payOnlineEnabled && canPayGroup(group)"
+                                class="h-11 w-full"
+                                @click="checkoutOnPlatform(group)"
+                            >
+                                <CreditCard class="mr-2 h-4 w-4" />
+                                Payer sur MaketuShop
                             </Button>
-                        </a>
-                        <Button v-else variant="outline" disabled class="w-full">
-                            {{ t('cartPage.whatsappUnavailable', { shop: group.shop.name }) }}
-                        </Button>
+                            <a
+                                v-if="shopWhatsappUrl(group)"
+                                :href="shopWhatsappUrl(group)"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                :class="['block', !(payOnlineEnabled && canPayGroup(group)) && 'sm:col-span-2']"
+                            >
+                                <Button :variant="payOnlineEnabled && canPayGroup(group) ? 'outline' : 'default'" class="h-11 w-full">
+                                    <MessageCircle class="mr-2 h-4 w-4" />
+                                    {{ t('cartPage.whatsappOrder', { shop: group.shop.name }) }}
+                                </Button>
+                            </a>
+                            <Button v-else variant="outline" disabled class="h-11 w-full">
+                                {{ t('cartPage.whatsappUnavailable', { shop: group.shop.name }) }}
+                            </Button>
+                        </div>
+                        <p v-if="payOnlineEnabled && canPayGroup(group)" class="flex items-start gap-1.5 text-xs text-muted-foreground">
+                            <ShieldCheck class="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+                            Paiement protégé : la boutique n'est payée qu'après votre confirmation de réception.
+                        </p>
                     </CardContent>
                 </Card>
 
@@ -246,24 +267,9 @@ onMounted(() => {
                             <MessageCircle class="mr-2 h-4 w-4" />
                             {{ t('cartPage.orderAll') }}
                         </Button>
-                        <Button
-                            v-if="payOnlineEnabled"
-                            variant="outline"
-                            class="w-full"
-                            @click="checkoutOnPlatform"
-                        >
-                            <CreditCard class="mr-2 h-4 w-4" />
-                            {{ t('cartPage.platformPay') }}
-                        </Button>
-                        <Button
-                            v-else
-                            variant="outline"
-                            class="w-full cursor-not-allowed opacity-60"
-                            disabled
-                        >
-                            <CreditCard class="mr-2 h-4 w-4" />
-                            Paiement en ligne — bientôt disponible
-                        </Button>
+                        <p v-if="payOnlineEnabled && groupedByShop.length > 1" class="text-xs text-muted-foreground">
+                            Le paiement sur MaketuShop se fait boutique par boutique, depuis chaque carte ci-dessus.
+                        </p>
                     </CardContent>
                 </Card>
             </div>
@@ -277,7 +283,7 @@ onMounted(() => {
             <p class="text-sm text-muted-foreground mb-4">{{ t('cartPage.loginRequiredMessage') }}</p>
             <div class="flex justify-end gap-2">
                 <button type="button" class="btn" @click="showLoginPrompt = false">{{ t('common.cancel') }}</button>
-                <a :href="route('login') + '?redirect=' + encodeURIComponent(route('payments.cart.method'))" class="btn btn-primary">{{ t('cartPage.loginToContinue') }}</a>
+                <a :href="route('login') + '?redirect=' + encodeURIComponent(loginRedirect)" class="btn btn-primary">{{ t('cartPage.loginToContinue') }}</a>
             </div>
         </div>
         <StoreFooter />

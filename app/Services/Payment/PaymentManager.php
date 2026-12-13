@@ -69,7 +69,8 @@ class PaymentManager
                 'provider' => $provider,
                 'transaction_id' => $transactionId,
                 'reference' => $order->order_number,
-                'amount' => (int) round((float) $order->total_price),
+                // Montant payé en ligne : articles et/ou livraison + frais de service.
+                'amount' => (int) $order->amount_online,
                 'currency' => $this->currency(),
                 'status' => Payment::STATUS_PENDING,
             ]);
@@ -79,7 +80,8 @@ class PaymentManager
             return $payment;
         });
 
-        $designation = 'Commande ' . $order->order_number . ' - MaketuShop';
+        $designation = ($order->isCashOnDelivery() ? 'Frais de livraison - commande ' : 'Commande ')
+            . $order->order_number . ' - MaketuShop';
 
         return $this->start($payment, $designation, $customer + [
             'first_name' => $order->customer_first_name,

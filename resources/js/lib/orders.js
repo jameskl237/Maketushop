@@ -64,3 +64,26 @@ export function relative(value) {
 export function statusMeta(map, status) {
     return map[status] ?? { label: status ?? '—', variant: 'secondary' };
 }
+
+/**
+ * Étape lisible d'une commande côté client, avec la prochaine action attendue.
+ * tone : couleur du badge (amber = action du client, primary = en attente, green = terminé).
+ */
+export function clientStage(order) {
+    if (order.status === 'cancelled') return { label: 'Annulée · remboursée', tone: 'red' };
+    if (order.status === 'delivered') return { label: order.auto_confirmed ? 'Livrée (clôturée)' : 'Livrée', tone: 'green' };
+    if (!order.is_paid) return { label: 'Paiement en attente', tone: 'muted' };
+    if (order.refund_status === 'pending') return { label: 'Remboursement à l\'étude', tone: 'amber' };
+    if (order.can_confirm) return { label: 'Confirmez la réception', tone: 'amber', action: true };
+    if (!order.vendor_notified_at) return { label: 'Prévenez la boutique', tone: 'amber', action: true };
+    if (order.can_request_refund) return { label: 'Remboursement possible', tone: 'amber', action: true };
+    return { label: order.fulfillment === 'pickup' ? 'À retirer en boutique' : 'En cours de livraison', tone: 'primary' };
+}
+
+export const TONE_CLASSES = {
+    red: 'bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300',
+    green: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300',
+    amber: 'bg-amber-100 text-amber-900 dark:bg-amber-500/15 dark:text-amber-200',
+    primary: 'bg-primary/10 text-primary',
+    muted: 'bg-muted text-muted-foreground',
+};
