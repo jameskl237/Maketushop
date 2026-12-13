@@ -34,8 +34,17 @@ class VendorWalletController extends Controller
         $validated = $request->validate([
             'amount' => ['required', 'integer', 'min:' . config('payments.min_withdrawal', 500)],
             'phone_number' => ['required', 'string', 'max:20'],
-            'operator' => ['required', 'string', 'in:ORANGE_MONEY,MTN_MOMO,MOOV_MONEY,WAVE'],
+            'operator' => ['required', 'string', 'in:ORANGE_MONEY,MTN_MOMO'],
+        ], [
+            'amount.min' => 'Montant minimum de retrait : ' . config('payments.min_withdrawal', 500) . ' FCFA.',
+            'operator.in' => 'Choisissez Orange Money ou MTN Mobile Money.',
         ]);
+
+        $phone = \App\Support\PhoneNumber::toE164($validated['phone_number']);
+        if (!\App\Support\PhoneNumber::isValidMobile($phone)) {
+            return back()->withErrors(['phone_number' => 'Numéro mobile money invalide (format 6XXXXXXXX).']);
+        }
+        $validated['phone_number'] = $phone;
 
         try {
             $this->withdrawalService->request(

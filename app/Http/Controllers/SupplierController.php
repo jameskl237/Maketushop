@@ -25,7 +25,7 @@ class SupplierController extends Controller
         $shops = request()->user()
             ->shops()
             ->latest()
-            ->get(['id', 'name', 'description', 'city', 'district', 'phone', 'logo', 'created_at']);
+            ->get(['id', 'name', 'description', 'city', 'district', 'address', 'maps_url', 'phone', 'delivery_fee', 'logo', 'banner', 'created_at']);
 
         $publishedProductsCount = Product::query()
             ->whereHas('shop', function ($query) use ($supplierId) {
@@ -45,7 +45,7 @@ class SupplierController extends Controller
             ->shops()
             ->withCount('products')
             ->latest()
-            ->get(['id', 'name', 'description', 'city', 'district', 'phone', 'logo', 'created_at']);
+            ->get(['id', 'name', 'description', 'city', 'district', 'address', 'maps_url', 'phone', 'delivery_fee', 'logo', 'banner', 'created_at']);
 
         return Inertia::render('Backoffice/Supplier/Shops', [
             'shops' => $shops,
@@ -175,7 +175,8 @@ class SupplierController extends Controller
             'phone' => ['required', 'string', 'max:30'],
             'logo' => ['nullable', 'image', 'max:5120'],
             'banner' => ['nullable', 'image', 'max:8192'],
-        ]);
+            ...self::deliveryRules(),
+        ], self::deliveryMessages());
 
         $logoPath = null;
         if ($request->hasFile('logo')) {
@@ -193,6 +194,9 @@ class SupplierController extends Controller
             'city' => $validated['city'],
             'district' => $validated['district'],
             'phone' => $validated['phone'],
+            'delivery_fee' => (int) ($validated['delivery_fee'] ?? 0),
+            'address' => $validated['address'] ?? null,
+            'maps_url' => $validated['maps_url'] ?? null,
             'logo' => $logoPath,
             'banner' => $bannerPath,
         ]);
@@ -214,7 +218,8 @@ class SupplierController extends Controller
             'phone' => ['required', 'string', 'max:30'],
             'logo' => ['nullable', 'image', 'max:5120'],
             'banner' => ['nullable', 'image', 'max:8192'],
-        ]);
+            ...self::deliveryRules(),
+        ], self::deliveryMessages());
 
         $shopData = [
             'name' => $validated['name'],
@@ -222,6 +227,9 @@ class SupplierController extends Controller
             'city' => $validated['city'],
             'district' => $validated['district'],
             'phone' => filled($validated['phone'] ?? null) ? trim((string) $validated['phone']) : null,
+            'delivery_fee' => (int) ($validated['delivery_fee'] ?? 0),
+            'address' => $validated['address'] ?? null,
+            'maps_url' => $validated['maps_url'] ?? null,
         ];
 
         if ($request->hasFile('logo')) {
@@ -429,6 +437,29 @@ class SupplierController extends Controller
         return response()->json([
             'categories' => $categories,
         ]);
+    }
+
+    /** Frais de livraison (0 = gratuite) et localisation de la boutique. */
+    private static function deliveryRules(): array
+    {
+        return [
+            // Fapshi n'encaisse pas moins de 100 FCFA : une livraison payante coûte au moins 100.
+            'delivery_fee' => ['nullable', 'integer', 'min:0', 'max:500000', function ($attribute, $value, $fail) {
+                if ((int) $value > 0 && (int) $value < 100) {
+                    $fail('Les frais de livraison sont de 0 (gratuit) ou d\'au moins 100 FCFA.');
+                }
+            }],
+            'address' => ['nullable', 'string', 'max:255'],
+            'maps_url' => ['nullable', 'url', 'max:500'],
+        ];
+    }
+
+    private static function deliveryMessages(): array
+    {
+        return [
+            'delivery_fee.integer' => 'Les frais de livraison doivent être un nombre entier.',
+            'maps_url.url' => 'Le lien de localisation doit être une adresse web (ex. lien Google Maps).',
+        ];
     }
 
     private function ensureSupplierOwnsShop(Shop $shop): void

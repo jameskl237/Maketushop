@@ -24,7 +24,10 @@ class WithdrawalService
         }
 
         $request = DB::transaction(function () use ($vendor, $amount, $phoneNumber, $operator) {
-            $balance = VendorBalance::initForUser($vendor->id);
+            // Verrou : deux demandes simultanées ne peuvent pas dépasser le solde.
+            $balance = VendorBalance::whereKey(VendorBalance::initForUser($vendor->id)->id)
+                ->lockForUpdate()
+                ->first();
             $balance->holdForWithdrawal($amount);
 
             return WithdrawalRequest::create([

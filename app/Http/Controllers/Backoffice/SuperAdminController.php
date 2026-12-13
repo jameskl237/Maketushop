@@ -21,9 +21,9 @@ class SuperAdminController extends Controller
         // Total orders
         $totalOrders = Order::count();
 
-        // Platform fees (10%)
-        $platformFeePercent = config('payments.platform_fee_percent', 10);
-        $totalPlatformFees = (float) $totalRevenue * ($platformFeePercent / 100);
+        // Frais de service réellement encaissés (payés par les clients, acquis
+        // même si la commande est ensuite remboursée).
+        $totalPlatformFees = (float) Order::where('is_paid', true)->sum('platform_fee');
 
         // Revenue by category
         $revenueByCategory = DB::table('order_product')
@@ -119,13 +119,13 @@ class SuperAdminController extends Controller
         // Recent orders (last 10)
         $recentOrders = Order::with('user')->orderBy('created_at', 'desc')->limit(10)->get();
 
-        // Payout approximation: assume suppliers receive 90% of order total; platform fee 10%
-        $platformFeePercent = config('payments.platform_fee_percent', 10);
-        $payoutPercent = max(0, 100 - $platformFeePercent);
+        // Les vendeurs reçoivent le prix et la livraison ; la plateforme se
+        // rémunère avec les frais de service payés en plus par le client.
+        $payoutPercent = 100;
 
-        $totalPayouts = (float) $totalRevenue * ($payoutPercent / 100);
+        $totalPayouts = (float) Order::where('status', Order::STATUS_DELIVERED)->sum('vendor_amount');
 
-        $totalPlatformFees = $totalRevenue - $totalPayouts;
+        $totalPlatformFees = (float) Order::where('is_paid', true)->sum('platform_fee');
 
         // Balances per shop: sum of delivered order amounts grouped by shop via order_product
         $shopSums = DB::table('order_product')

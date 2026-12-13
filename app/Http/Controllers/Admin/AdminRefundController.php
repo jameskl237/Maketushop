@@ -26,7 +26,7 @@ class AdminRefundController extends Controller
 
         $requests = RefundRequest::query()
             ->when($status !== 'all', fn ($q) => $q->where('status', $status))
-            ->with(['order', 'user'])
+            ->with(['order.shop', 'user'])
             ->latest()
             ->paginate(20)
             ->through(fn (RefundRequest $r) => [
@@ -45,13 +45,24 @@ class AdminRefundController extends Controller
                 'order_id' => $r->order_id,
                 'customer' => $r->user?->name,
                 'customer_email' => $r->user?->email,
+                'shop_name' => $r->order?->shop?->name,
+                'shop_phone' => $r->order?->shop?->phone,
+                'service_fee_kept' => (int) ($r->order?->service_fee ?? 0),
+                'amount_paid' => (int) ($r->order?->amount_online ?? 0),
+                'payment_mode' => $r->order?->payment_mode,
+                'fulfillment' => $r->order?->fulfillment,
+                'paid_at' => $r->order?->paid_at,
+                'delivery_proof_url' => $r->order?->delivery_proof_path
+                    ? \App\Support\MediaUrl::from($r->order->delivery_proof_path)
+                    : null,
+                'delivery_proof_at' => $r->order?->delivery_proof_at,
             ]);
 
         return Inertia::render('Backoffice/Admin/Refunds/Index', [
             'requests' => $requests,
             'currentStatus' => $status,
             'statuses' => [
-                'pending' => 'À rembourser',
+                'pending' => 'À examiner',
                 'refunded' => 'Remboursées',
                 'rejected' => 'Refusées',
                 'all' => 'Toutes',
@@ -72,7 +83,7 @@ class AdminRefundController extends Controller
             return back()->with('error', $e->getMessage());
         }
 
-        return back()->with('success', 'Remboursement enregistré.');
+        return back()->with('success', 'Remboursement enregistré : la commande est annulée et le client prévenu.');
     }
 
     public function reject(Request $request, RefundRequest $refundRequest)

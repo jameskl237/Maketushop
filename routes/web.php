@@ -78,7 +78,7 @@ Route::get('/payments/unavailable', [ProductController::class, 'paymentUnavailab
 
 // Anciennes routes préservées pour compatibilité (redirigent vers le nouveau flux)
 Route::get('/products/{product}/payment-method', fn ($product) => redirect()->route('checkout.product.method', ['product' => $product]))->name('payments.product.method');
-Route::get('/cart/payment-method', fn () => redirect()->route('checkout.cart.method'))->name('payments.cart.method');
+Route::get('/cart/payment-method', fn (\Illuminate\Http\Request $request) => redirect()->route('checkout.cart.method', $request->only('shop')))->name('payments.cart.method');
 
 // === LIENS DE PARTAGE ===
 Route::get('/p/{product}', [ShareController::class, 'product'])->name('share.product');
@@ -106,13 +106,19 @@ Route::post('/services/{service}/quote', [QuoteRequestController::class, 'store'
 Route::get('/orders/{order}/receipt', [OrderTrackingController::class, 'receipt'])
     ->name('orders.receipt');
 
+// Lien de la commande envoyé au vendeur sur WhatsApp : aperçu avec la mascotte,
+// puis redirection vers son espace (connexion requise là-bas).
+Route::get('/v/{order}', [OrderTrackingController::class, 'vendorLink'])
+    ->middleware('signed')
+    ->name('orders.vendor-link');
+
 // === SUIVI DE COMMANDE (acheteur) ===
 Route::middleware('auth')->group(function () {
     Route::get('/orders', [OrderTrackingController::class, 'index'])->name('orders.index');
     Route::get('/orders/{order}/track', [OrderTrackingController::class, 'show'])->name('orders.track');
     Route::post('/orders/{order}/confirm-reception', [OrderTrackingController::class, 'confirmReception'])->name('orders.confirm');
-    Route::post('/orders/{order}/cancel', [OrderTrackingController::class, 'cancel'])->name('orders.cancel');
-    Route::post('/orders/{order}/decline-cancellation', [OrderTrackingController::class, 'declineCancellation'])->name('orders.decline-cancellation');
+    Route::post('/orders/{order}/refund', [OrderTrackingController::class, 'requestRefund'])->name('orders.refund');
+    Route::post('/orders/{order}/vendor-notified', [OrderTrackingController::class, 'vendorNotified'])->name('orders.vendor-notified');
 
     // Cloche de notifications
     Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');

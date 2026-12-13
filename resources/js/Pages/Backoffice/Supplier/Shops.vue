@@ -8,6 +8,7 @@ import { Dialog, DialogScrollContent, DialogDescription, DialogFooter, DialogHea
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import ShopDeliveryFields from '@/components/supplier/ShopDeliveryFields.vue';
 import { useForm } from '@inertiajs/vue3';
 import { Head, Link } from '@inertiajs/vue3';
 import { ref } from 'vue';
@@ -27,6 +28,9 @@ const form = useForm({
     city: '',
     district: '',
     phone: '',
+    delivery_fee: 0,
+    address: '',
+    maps_url: '',
 });
 
 const submit = () => {
@@ -169,6 +173,8 @@ const submit = () => {
                             />
                             <p v-if="form.errors.phone" class="mt-1 text-xs text-destructive">{{ form.errors.phone }}</p>
                         </div>
+
+                        <ShopDeliveryFields :form="form" id-prefix="shops-create" />
                     </form>
                 </div>
 

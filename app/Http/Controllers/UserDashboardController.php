@@ -15,10 +15,15 @@ class UserDashboardController extends Controller
     {
         $user = Auth::user();
 
-        $orders = Order::with(['products', 'services'])
+        // Achats : commandes payées (ou en cours de paiement), avec la boutique.
+        $orders = Order::with(['shop', 'products.medias', 'refundRequest'])
             ->where('user_id', $user->id)
+            ->where(fn ($q) => $q->where('is_paid', true)->orWhere('created_at', '>=', now()->subDay()))
             ->latest()
-            ->get();
+            ->get()
+            ->map(fn (Order $order) => \App\Support\OrderPresenter::clientSummary($order) + [
+                'products' => $order->products->map(fn ($p) => ['id' => $p->id, 'name' => $p->name])->values(),
+            ]);
 
         // Favoris produits
         $favoriteProducts = Product::query()

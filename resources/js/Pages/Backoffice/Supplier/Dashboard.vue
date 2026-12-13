@@ -1,6 +1,7 @@
 <script setup>
 import SupplierLayout from '@/Layouts/SupplierLayout.vue';
 import ShopsGrid from '@/components/supplier/ShopsGrid.vue';
+import ShopDeliveryFields from '@/components/supplier/ShopDeliveryFields.vue';
 import StatsOverview from '@/components/supplier/StatsOverview.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -50,6 +51,9 @@ const form = useForm({
     city: '',
     district: '',
     phone: '',
+    delivery_fee: 0,
+    address: '',
+    maps_url: '',
     logo: null,
     banner: null,
 });
@@ -60,6 +64,9 @@ const editForm = useForm({
     city: '',
     district: '',
     phone: '',
+    delivery_fee: 0,
+    address: '',
+    maps_url: '',
     logo: null,
     banner: null,
 });
@@ -149,6 +156,9 @@ const openEditDialog = (shop) => {
     editForm.description = shop.description ?? '';
     editForm.city = shop.city ?? '';
     editForm.district = shop.district ?? '';
+    editForm.delivery_fee = shop.delivery_fee ?? 0;
+    editForm.address = shop.address ?? '';
+    editForm.maps_url = shop.maps_url ?? '';
     
     const phone = shop.phone ?? '';
     const country = countries.find(c => phone.startsWith(c.code.replace('+', '')));
@@ -252,6 +262,8 @@ const submitShopUpdate = () => {
                     </div>
                 </div>
 
+                <ShopDeliveryFields :form="form" id-prefix="create" />
+
                 <div class="space-y-2">
                     <Label for="shop-phone">Numéro de téléphone</Label>
                     <div class="flex gap-2">
@@ -331,6 +343,8 @@ const submitShopUpdate = () => {
                         <p v-if="editForm.errors.district" class="text-sm text-destructive">{{ editForm.errors.district }}</p>
                     </div>
                 </div>
+
+                <ShopDeliveryFields :form="editForm" id-prefix="edit" />
 
                 <div class="space-y-2">
                     <Label for="edit-shop-phone">Numéro de téléphone</Label>

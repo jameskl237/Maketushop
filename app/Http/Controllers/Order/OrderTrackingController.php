@@ -4,30 +4,34 @@ namespace App\Http\Controllers\Order;
 
 use App\Http\Controllers\Controller;
 use App\Models\Order;
+use App\Services\Order\OrderMessenger;
 use App\Services\Order\OrderService;
 use App\Services\Receipt\ReceiptService;
 use App\Services\Refund\RefundService;
+use App\Support\MediaUrl;
+use App\Support\OrderPresenter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
 
 /**
- * Suivi de commande côté acheteur : état, reçu PDF, partage WhatsApp,
- * confirmation de réception et arbitrage de l'annulation.
+ * Espace client : historique des achats, suivi, message WhatsApp à la
+ * boutique, confirmation de réception et demande de remboursement.
  */
 class OrderTrackingController extends Controller
 {
     public function __construct(
         private OrderService $orders,
         private ReceiptService $receipts,
-        private RefundService $refunds
+        private RefundService $refunds,
+        private OrderMessenger $messenger
     ) {
     }
 
     public function index()
     {
         $orders = Order::where('user_id', Auth::id())
-            ->with(['products.shop'])
+            ->with(['shop', 'products.medias', 'refundRequest'])
             ->latest()
             ->paginate(15)
             ->through(fn (Order $order) => $this->summary($order));
@@ -39,34 +43,51 @@ class OrderTrackingController extends Controller
     {
         $this->authorizeOwner($order);
 
-        $order->load(['products.shop', 'products.supplier', 'payment', 'refundRequest']);
+        $order->load(['shop.user', 'products.medias', 'payment', 'refundRequest']);
+        $shop = $order->shop;
 
         return Inertia::render('Orders/Track', [
             'order' => array_merge($this->summary($order), [
+                'customer_name' => trim($order->customer_first_name . ' ' . $order->customer_last_name),
                 'delivery_address' => $order->delivery_address,
                 'phone_number' => $order->phone_number,
-                'customer_name' => trim($order->customer_first_name . ' ' . $order->customer_last_name),
                 'items' => $order->products->map(fn ($p) => [
                     'id' => $p->id,
                     'name' => $p->name,
-                    'vendor' => $p->shop?->name ?? $p->supplier?->name,
+                    'image' => $this->productImage($p),
                     'quantity' => (int) $p->pivot->quantity,
                     'price' => (float) $p->pivot->price,
                 ]),
-                'delivery_proof_url' => $order->delivery_proof_path
-                    ? \App\Support\MediaUrl::from($order->delivery_proof_path)
-                    : null,
+                'delivery_proof_url' => $order->delivery_proof_path ? MediaUrl::from($order->delivery_proof_path) : null,
                 'refund' => $order->refundRequest ? [
                     'status' => $order->refundRequest->status,
                     'amount' => $order->refundRequest->amount,
+                    'admin_notes' => $order->refundRequest->admin_notes,
                     'requested_at' => $order->refundRequest->created_at,
                 ] : null,
+                'payment_status' => $order->payment?->status,
             ]),
+            'shop' => $shop ? [
+                'id' => $shop->id,
+                'name' => $shop->name,
+                'logo' => $shop->logo_url,
+                'phone' => $shop->phone ?: $shop->user?->phone,
+                'city' => $shop->city,
+                'district' => $shop->district,
+                'address' => $shop->address,
+                'full_address' => $shop->fullAddress(),
+                'maps_url' => $shop->mapsLink(),
+                'url' => route('shops.show', ['shop' => $shop->id]),
+            ] : null,
+            'whatsapp' => $order->isPaid() ? [
+                'vendor_url' => $this->messenger->vendorWhatsappUrl($order),
+                'message' => $this->messenger->vendorMessage($order),
+                'notified_at' => $order->vendor_notified_at,
+            ] : null,
             'receipt' => $order->isPaid() ? [
                 'download_url' => route('orders.receipt', $order->id),
-                'whatsapp_url' => $this->receipts->whatsappShareUrl($order),
-                'whatsapp_vendor_url' => $this->vendorWhatsappUrl($order),
             ] : null,
+            'placed' => request()->boolean('placed'),
         ]);
     }
 
@@ -97,88 +118,63 @@ class OrderTrackingController extends Controller
             return back()->with('error', $e->getMessage());
         }
 
-        return back()->with('success', 'Réception confirmée. Le vendeur a été payé, merci !');
+        return back()->with('success', 'Réception confirmée. Merci pour votre achat !');
     }
 
-    /** Le client accepte l'annulation proposée après le délai. */
-    public function cancel(Order $order)
+    public function requestRefund(Request $request, Order $order)
     {
         $this->authorizeOwner($order);
 
-        if (!$order->cancellation_offered_at) {
-            return back()->with('error', 'L\'annulation n\'est pas encore proposée pour cette commande.');
-        }
+        $validated = $request->validate([
+            'reason' => ['nullable', 'string', 'max:255'],
+        ]);
 
         try {
-            $this->refunds->cancelAndRefund($order, RefundService::REASON_CLIENT);
+            $this->refunds->request($order, Auth::user(), $validated['reason'] ?? null);
         } catch (\RuntimeException $e) {
             return back()->with('error', $e->getMessage());
         }
 
-        return back()->with('success', 'Commande annulée. Votre remboursement a été transmis à l\'administration.');
+        return back()->with('success', 'Demande de remboursement envoyée. L\'administration vous répondra rapidement.');
     }
 
-    /** Le client refuse d'annuler et accorde un délai supplémentaire au vendeur. */
-    public function declineCancellation(Order $order)
+    /** Le client vient d'ouvrir le message WhatsApp destiné à la boutique. */
+    public function vendorNotified(Order $order)
     {
         $this->authorizeOwner($order);
+        $this->orders->markVendorNotified($order);
 
-        try {
-            $this->orders->declineCancellation($order);
-        } catch (\RuntimeException $e) {
-            return back()->with('error', $e->getMessage());
-        }
+        return response()->noContent();
+    }
 
-        return back()->with('success', sprintf(
-            'Vous patientez encore. Sans livraison confirmée d\'ici %d jours, la commande sera annulée et remboursée.',
-            Order::AUTO_CANCEL_DAYS
-        ));
+    /**
+     * Lien envoyé au vendeur dans le message WhatsApp : balises Open Graph pour
+     * l'aperçu (mascotte), puis redirection vers la commande dans son espace.
+     */
+    public function vendorLink(Order $order)
+    {
+        $order->loadMissing('shop');
+
+        return view('share', [
+            'title' => '🛍️ Nouvelle commande ' . $order->order_number,
+            'description' => sprintf(
+                '%s — %s. Ouvrez la commande dans votre espace vendeur MaketuShop.',
+                $order->shop?->name ?? 'MaketuShop',
+                $order->isCashOnDelivery() ? 'paiement à la livraison' : 'payée en ligne'
+            ),
+            'image' => asset('images/Maketu_panier.png'),
+            'url' => route('backoffice.supplier.orders.show', $order->id),
+        ]);
     }
 
     private function summary(Order $order): array
     {
-        return [
-            'id' => $order->id,
-            'order_number' => $order->order_number,
-            'status' => $order->status,
-            'status_label' => $this->statusLabel($order),
-            'total_price' => (float) $order->total_price,
-            'total_products' => $order->total_products,
-            'is_paid' => $order->isPaid(),
-            'paid_at' => $order->paid_at,
-            'created_at' => $order->created_at,
-            'has_delivery_proof' => $order->hasDeliveryProof(),
-            'delivery_proof_at' => $order->delivery_proof_at,
-            'confirmed_at' => $order->client_confirmed_at,
-            'can_confirm' => $order->canBeConfirmedByClient(),
-            'cancellation_offered' => (bool) $order->cancellation_offered_at,
-            'cancellation_declined' => (bool) $order->cancellation_declined_at,
-            'auto_cancel_at' => $order->autoCancelAt(),
-            'cancelled_at' => $order->cancelled_at,
-            'cancellation_reason' => $order->cancellation_reason,
-        ];
+        return OrderPresenter::clientSummary($order);
     }
 
-    private function statusLabel(Order $order): string
+    private function productImage($product): ?string
     {
-        return match ($order->status) {
-            Order::STATUS_PENDING => 'En attente de paiement',
-            Order::STATUS_IN_PROGRESS => 'En cours',
-            Order::STATUS_DELIVERED => 'Livrée',
-            Order::STATUS_CANCELLED => 'Annulée',
-            default => ucfirst((string) $order->status),
-        };
-    }
-
-    /** Lien WhatsApp prérempli vers le premier vendeur joignable de la commande. */
-    private function vendorWhatsappUrl(Order $order): ?string
-    {
-        $phone = $order->products
-            ->map(fn ($p) => $p->shop?->phone ?? $p->supplier?->phone)
-            ->filter()
-            ->first();
-
-        return $phone ? $this->receipts->whatsappShareUrl($order, $phone) : null;
+        return OrderPresenter::productImage($product);
     }
 
     private function authorizeOwner(Order $order): void

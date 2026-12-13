@@ -4,7 +4,7 @@ namespace App\Notifications;
 
 use App\Models\RefundRequest;
 
-/** L'admin doit effectuer le virement de remboursement à la main. */
+/** Une demande de remboursement attend la décision de l'administration. */
 class RefundRequestedAdminNotification extends BaseSiteNotification
 {
     public function __construct(private RefundRequest $refund) {}
@@ -13,12 +13,12 @@ class RefundRequestedAdminNotification extends BaseSiteNotification
     {
         return [
             'type' => 'refund.requested',
-            'title' => 'Remboursement à traiter',
+            'title' => 'Demande de remboursement à examiner',
             'message' => sprintf(
-                'Commande %s annulée : %s FCFA à rembourser à %s.',
+                'Commande %s : %s demande le remboursement de %s FCFA.',
                 $this->refund->order?->order_number ?? '—',
-                number_format($this->refund->amount, 0, ',', ' '),
-                $this->refund->user?->name ?? 'client'
+                $this->refund->user?->name ?? 'un client',
+                number_format($this->refund->amount, 0, ',', ' ')
             ),
             'url' => route('backoffice.admin.refunds.index'),
             'refund_id' => $this->refund->id,

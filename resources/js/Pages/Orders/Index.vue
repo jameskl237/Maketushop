@@ -1,62 +1,54 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import Pagination from '@/Components/Pagination.vue';
-import { Badge } from '@/components/ui/badge';
 import { Head, Link } from '@inertiajs/vue3';
-import { AlertCircle, PackageSearch } from 'lucide-vue-next';
-import { ORDER_STATUS, money, datetime, statusMeta } from '@/lib/orders';
+import { ChevronRight, PackageSearch, Store } from 'lucide-vue-next';
+import { TONE_CLASSES, clientStage, date, money } from '@/lib/orders';
 
 defineProps({ orders: Object });
-
-// Une commande réclame une action du client : confirmer, ou arbitrer l'annulation.
-const needsAction = (order) =>
-    order.can_confirm || (order.cancellation_offered && !order.cancellation_declined && order.status === 'in_progress');
 </script>
 
 <template>
-    <Head title="Mes commandes" />
+    <Head title="Mes achats" />
 
     <AuthenticatedLayout>
-        <template #header>
-            <h2 class="text-xl font-semibold leading-tight">Mes commandes</h2>
-        </template>
+        <div class="mx-auto max-w-3xl px-4 py-4 sm:px-6 sm:py-6">
+            <h1 class="mb-4 text-xl font-bold sm:text-2xl">Mes achats</h1>
 
-        <div class="py-6">
-            <div class="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
-                <div v-if="!orders.data.length" class="rounded-lg border border-border bg-card p-10 text-center">
-                    <PackageSearch class="mx-auto h-10 w-10 text-muted-foreground" />
-                    <p class="mt-3 text-sm text-muted-foreground">Vous n'avez pas encore de commande.</p>
-                    <Link :href="route('products.index')" class="mt-4 inline-block text-sm text-primary hover:underline">
-                        Parcourir les produits
-                    </Link>
-                </div>
+            <div v-if="!orders.data.length" class="rounded-2xl border border-dashed border-border bg-card p-10 text-center">
+                <PackageSearch class="mx-auto h-10 w-10 text-muted-foreground" />
+                <p class="mt-3 text-sm text-muted-foreground">Vous n'avez pas encore d'achat.</p>
+                <Link :href="route('products.index')" class="mt-4 inline-block text-sm font-medium text-primary hover:underline">
+                    Parcourir les produits
+                </Link>
+            </div>
 
-                <div v-else class="space-y-3">
-                    <Link v-for="order in orders.data" :key="order.id"
-                          :href="route('orders.track', order.id)"
-                          class="block rounded-lg border border-border bg-card p-4 transition hover:border-primary/50 hover:shadow-sm">
-                        <div class="flex flex-wrap items-center justify-between gap-3">
-                            <div class="min-w-0">
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <span class="font-medium">{{ order.order_number }}</span>
-                                    <Badge :variant="statusMeta(ORDER_STATUS, order.status).variant">
-                                        {{ statusMeta(ORDER_STATUS, order.status).label }}
-                                    </Badge>
-                                    <span v-if="needsAction(order)"
-                                          class="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-200">
-                                        <AlertCircle class="h-3 w-3" /> Action requise
-                                    </span>
-                                </div>
-                                <p class="mt-1 text-xs text-muted-foreground">
-                                    {{ order.total_products }} article(s) — {{ datetime(order.created_at) }}
-                                </p>
-                            </div>
-                            <span class="text-base font-semibold">{{ money(order.total_price) }}</span>
+            <div v-else class="space-y-3">
+                <Link
+                    v-for="order in orders.data"
+                    :key="order.id"
+                    :href="route('orders.track', order.id)"
+                    class="flex items-center gap-3 rounded-2xl border border-border bg-card p-3 transition hover:border-primary/50 hover:shadow-sm active:scale-[0.99]"
+                >
+                    <img :src="order.cover || '/images/Maketu1.png'" alt="" class="h-16 w-16 shrink-0 rounded-xl object-cover" />
+                    <div class="min-w-0 flex-1">
+                        <p class="truncate text-sm font-semibold">
+                            {{ order.first_item }}<span v-if="order.total_products > 1" class="font-normal text-muted-foreground"> + {{ order.total_products - 1 }}</span>
+                        </p>
+                        <p class="flex items-center gap-1 truncate text-xs text-muted-foreground">
+                            <Store class="h-3 w-3 shrink-0" /> {{ order.shop_name ?? '—' }} · {{ date(order.created_at) }}
+                        </p>
+                        <div class="mt-1.5 flex flex-wrap items-center gap-2">
+                            <span :class="['rounded-full px-2 py-0.5 text-[11px] font-semibold', TONE_CLASSES[clientStage(order).tone]]">
+                                {{ clientStage(order).label }}
+                            </span>
+                            <span class="text-sm font-bold">{{ money(order.subtotal + order.delivery_fee) }}</span>
                         </div>
-                    </Link>
+                    </div>
+                    <ChevronRight class="h-5 w-5 shrink-0 text-muted-foreground" />
+                </Link>
 
-                    <Pagination v-if="orders.links" :links="orders.links" class="mt-6" />
-                </div>
+                <Pagination v-if="orders.links" :links="orders.links" class="mt-6" />
             </div>
         </div>
     </AuthenticatedLayout>

@@ -4,17 +4,19 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import {
-    Calendar,
     CheckCircle,
+    ChevronRight,
     FileText,
     Heart,
     Package,
     ShoppingBag,
     Sparkles,
     Star,
+    Store,
     User as UserIcon,
 } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
+import { TONE_CLASSES, clientStage } from '@/lib/orders';
 import { useI18n } from 'vue-i18n';
 
 const props = defineProps({
@@ -123,43 +125,44 @@ const favoriteLink = (fav) =>
                     <div
                         v-for="order in orders"
                         :key="order.id"
-                        class="space-y-3 rounded-2xl border border-border p-4"
+                        class="overflow-hidden rounded-2xl border border-border bg-card"
                     >
-                        <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                            <div class="flex items-start gap-3">
-                                <div class="rounded-full bg-primary/10 p-2 text-primary">
-                                    <ShoppingBag class="h-5 w-5" />
-                                </div>
-                                <div class="space-y-1">
-                                    <p class="font-bold text-foreground">{{ order.order_number }}</p>
-                                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-muted-foreground">
-                                        <span class="flex items-center gap-1"><Calendar class="h-3 w-3" />{{ formatDate(order.created_at) }}</span>
-                                        <span class="flex items-center gap-1"><Package class="h-3 w-3" />{{ $t('dashboard.client.items', { count: order.total_products }) }}</span>
-                                    </div>
+                        <Link :href="route('orders.track', order.id)" class="flex items-center gap-3 p-3 transition hover:bg-muted/40">
+                            <img :src="order.cover || '/images/Maketu1.png'" alt="" class="h-16 w-16 shrink-0 rounded-xl object-cover" />
+                            <div class="min-w-0 flex-1">
+                                <p class="truncate text-sm font-bold text-foreground">
+                                    {{ order.first_item ?? order.order_number }}<span v-if="order.total_products > 1" class="font-normal text-muted-foreground"> + {{ order.total_products - 1 }}</span>
+                                </p>
+                                <p class="flex items-center gap-1 truncate text-[12px] text-muted-foreground">
+                                    <Store class="h-3 w-3 shrink-0" /> {{ order.shop_name ?? '—' }} · {{ formatDate(order.created_at) }}
+                                </p>
+                                <div class="mt-1.5 flex flex-wrap items-center gap-2">
+                                    <span :class="['rounded-full px-2 py-0.5 text-[11px] font-semibold', TONE_CLASSES[clientStage(order).tone]]">
+                                        {{ clientStage(order).label }}
+                                    </span>
+                                    <span class="text-sm font-bold">{{ formatPrice(order.subtotal + order.delivery_fee) }}</span>
                                 </div>
                             </div>
-                            <div class="flex items-center justify-between gap-3 border-t pt-3 md:border-t-0 md:pt-0">
-                                <div class="text-right">
-                                    <p class="text-lg font-bold text-foreground">{{ formatPrice(order.total_price) }}</p>
-                                    <Badge variant="outline" :class="statusBadgeClass(order.status)">
-                                        {{ order.status === 'delivered' ? $t('dashboard.client.delivered') : $t('dashboard.client.pending') }}
-                                    </Badge>
-                                </div>
-                                <Button
-                                    v-if="order.status === 'pending'"
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    @click="markAsDelivered(order)"
-                                >
-                                    <CheckCircle class="mr-1 h-4 w-4" />
-                                    {{ $t('dashboard.client.receivedButton') }}
-                                </Button>
-                            </div>
+                            <ChevronRight class="h-5 w-5 shrink-0 text-muted-foreground" />
+                        </Link>
+
+                        <!-- Action attendue du client -->
+                        <div v-if="order.can_confirm" class="flex items-center gap-2 border-t border-border bg-primary/5 px-3 py-2.5">
+                            <p class="flex-1 text-[12px] text-muted-foreground">La boutique a déposé la photo de livraison.</p>
+                            <Button size="sm" @click="markAsDelivered(order)">
+                                <CheckCircle class="mr-1 h-4 w-4" /> Reçue
+                            </Button>
                         </div>
+                        <Link
+                            v-else-if="clientStage(order).action"
+                            :href="route('orders.track', order.id)"
+                            class="flex items-center justify-between border-t border-border bg-amber-50 px-3 py-2.5 text-[12px] font-semibold text-amber-900 dark:bg-amber-500/10 dark:text-amber-100"
+                        >
+                            {{ clientStage(order).label }} <ChevronRight class="h-4 w-4" />
+                        </Link>
 
                         <!-- Commande livrée : inviter à noter les produits -->
-                        <div v-if="order.status === 'delivered' && order.products?.length" class="border-t border-border pt-3">
+                        <div v-if="order.status === 'delivered' && order.products?.length" class="border-t border-border p-3">
                             <p class="mb-2 text-[11px] font-semibold text-muted-foreground">{{ $t('dashboard.client.reviewPrompt') }}</p>
                             <div class="flex flex-wrap gap-2">
                                 <Link
@@ -174,6 +177,9 @@ const favoriteLink = (fav) =>
                             </div>
                         </div>
                     </div>
+                    <Link v-if="orders.length" :href="route('orders.index')" class="block text-center text-sm font-medium text-primary hover:underline">
+                        Voir tous mes achats
+                    </Link>
                 </div>
 
                 <!-- Onglet Favoris -->

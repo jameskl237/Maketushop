@@ -94,7 +94,7 @@ class ReceiptService
 
     private function data(Order $order): array
     {
-        $order->loadMissing(['products.supplier', 'products.shop', 'user', 'payment']);
+        $order->loadMissing(['products.supplier', 'products.shop', 'user', 'payment', 'shop']);
 
         $items = $order->products->map(function ($product) {
             $quantity = (int) ($product->pivot->quantity ?? 1);
@@ -126,7 +126,7 @@ class ReceiptService
     {
         return match ($order->payment_method) {
             'online' => 'Paiement en ligne',
-            'fapshi' => 'Fapshi — ' . match ($order->payment?->payment_method) {
+            'fapshi' => ($order->isCashOnDelivery() ? 'Livraison payée via Fapshi, articles à la livraison — ' : 'Fapshi — ') . match ($order->payment?->payment_method) {
                 'MTN_MOMO' => 'MTN Mobile Money',
                 'ORANGE_MONEY' => 'Orange Money',
                 default => 'Mobile Money',
