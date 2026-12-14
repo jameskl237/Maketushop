@@ -1,9 +1,10 @@
 <script setup>
+import StoreFooter from '@/components/shop/StoreFooter.vue';
 import ProductsNavbar from '@/components/products/layout/ProductsNavbar.vue';
 import PriceDisplay from '@/components/products/shared/PriceDisplay.vue';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
@@ -11,6 +12,13 @@ const props = defineProps({
     product: { type: Object, required: true },
 });
 const { t } = useI18n();
+const page = usePage();
+const payOnlineEnabled = computed(() => Boolean(page.props?.features?.pay_online_enabled));
+
+const handlePlatformBuy = () => {
+    router.visit(route('checkout.product.method', { product: props.product.id }));
+};
+
 const publicBaseUrl = (import.meta.env.VITE_PUBLIC_APP_URL || window.location.origin).replace(/\/+$/, '');
 
 const sellerPhone = computed(() => props.product.shop?.owner_phone || '');
@@ -23,7 +31,7 @@ const whatsappPhone = computed(() => {
 });
 
 const whatsappText = computed(() => {
-    const productUrl = `${publicBaseUrl}${route('products.show', { product: props.product.id }, false)}`;
+    const productUrl = `${publicBaseUrl}/p/${props.product.id}`;
     const lines = [
         t('productBuy.waHello'),
         `- ${t('productBuy.waName')}: ${props.product.name}`,
@@ -78,21 +86,36 @@ const whatsappUrl = computed(() => {
 
                     <div class="grid gap-3 sm:grid-cols-2">
                         <a
+                            v-if="whatsappPhone"
                             :href="whatsappUrl"
                             target="_blank"
                             rel="noopener noreferrer"
                             class="block"
                         >
-                            <Button class="w-full" :disabled="!whatsappPhone">
+                            <Button class="w-full">
                                 {{ t('productBuy.whatsappBuy') }}
                             </Button>
                         </a>
+                        <Button v-else class="w-full" disabled>
+                            {{ t('productBuy.whatsappBuy') }}
+                        </Button>
 
-                        <Link :href="route('payments.unavailable')">
-                            <Button variant="outline" class="w-full">
-                                {{ t('productBuy.platformBuy') }}
-                            </Button>
-                        </Link>
+                        <Button
+                            v-if="payOnlineEnabled"
+                            variant="outline"
+                            class="w-full"
+                            @click="handlePlatformBuy"
+                        >
+                            {{ t('productBuy.platformBuy') }}
+                        </Button>
+                        <Button
+                            v-else
+                            variant="outline"
+                            class="w-full cursor-not-allowed opacity-60"
+                            disabled
+                        >
+                            Paiement en ligne — bientôt disponible
+                        </Button>
                     </div>
 
                     <p v-if="!whatsappPhone" class="text-sm text-destructive">
@@ -101,6 +124,6 @@ const whatsappUrl = computed(() => {
                 </CardContent>
             </Card>
         </div>
+        <StoreFooter />
     </div>
 </template>
-

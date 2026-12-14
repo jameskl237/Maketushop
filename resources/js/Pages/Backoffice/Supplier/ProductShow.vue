@@ -3,6 +3,7 @@ import SupplierLayout from '@/Layouts/SupplierLayout.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import CopyShopLinkButton from '@/components/supplier/CopyShopLinkButton.vue';
+import FormAiAssistant from '@/components/supplier/FormAiAssistant.vue';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
     Dialog,
@@ -38,6 +39,10 @@ const productForm = useForm({
     category_id: props.product.category_id ?? '',
 });
 
+// Champs modifiés par l'IA, mis en évidence jusqu'à l'enregistrement.
+const aiFilled = ref([]);
+const aiClass = (field) => (aiFilled.value.includes(field) ? 'ring-2 ring-primary/50 bg-primary/5' : '');
+
 const mediasForm = useForm({
     medias: [],
 });
@@ -55,6 +60,7 @@ const submitProductUpdate = () => {
         product: props.product.id,
     }), {
         preserveScroll: true,
+        onSuccess: () => { aiFilled.value = []; },
     });
 };
 
@@ -119,10 +125,18 @@ const confirmDeleteMedia = () => {
                     </CardHeader>
                     <CardContent>
                         <form class="space-y-4" @submit.prevent="submitProductUpdate">
+                            <FormAiAssistant
+                                v-model:highlighted="aiFilled"
+                                kind="product"
+                                :shop-id="shop.id"
+                                :form="productForm"
+                                :modes="['improve', 'image', 'voice']"
+                            />
+
                             <div class="grid gap-4 sm:grid-cols-2">
                                 <div class="space-y-2 sm:col-span-2">
                                     <Label for="name">{{ t('supplier.name') }}</Label>
-                                    <Input id="name" v-model="productForm.name" type="text" required />
+                                    <Input id="name" :class="aiClass('name')" v-model="productForm.name" type="text" required />
                                     <p v-if="productForm.errors.name" class="text-sm text-destructive">{{ productForm.errors.name }}</p>
                                 </div>
 
@@ -132,6 +146,7 @@ const confirmDeleteMedia = () => {
                                         id="category_id"
                                         v-model="productForm.category_id"
                                         class="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                                        :class="aiClass('category_id')"
                                     >
                                         <option value="">{{ t('supplier.noCategory') }}</option>
                                         <option v-for="category in categories" :key="category.id" :value="category.id">
@@ -146,6 +161,7 @@ const confirmDeleteMedia = () => {
                                         id="origin"
                                         v-model="productForm.origin"
                                         class="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                                        :class="aiClass('origin')"
                                     >
                                         <option value="local">{{ t('supplier.local') }}</option>
                                         <option value="imported">{{ t('supplier.imported') }}</option>
@@ -154,17 +170,17 @@ const confirmDeleteMedia = () => {
 
                                 <div class="space-y-2">
                                     <Label for="price">{{ t('supplier.price') }}</Label>
-                                    <Input id="price" v-model="productForm.price" type="number" min="0" step="0.01" required />
+                                    <Input id="price" :class="aiClass('price')" v-model="productForm.price" type="number" min="0" step="0.01" required />
                                 </div>
 
                                 <div class="space-y-2">
                                     <Label for="promotion_price">{{ t('supplier.promoPrice') }}</Label>
-                                    <Input id="promotion_price" v-model="productForm.promotion_price" type="number" min="0" step="0.01" />
+                                    <Input id="promotion_price" :class="aiClass('promotion_price')" v-model="productForm.promotion_price" type="number" min="0" step="0.01" />
                                 </div>
 
                                 <div class="space-y-2">
                                     <Label for="quantity">{{ t('supplier.quantityLabel') }}</Label>
-                                    <Input id="quantity" v-model="productForm.quantity" type="number" min="0" step="0.01" required />
+                                    <Input id="quantity" :class="aiClass('quantity')" v-model="productForm.quantity" type="number" min="0" step="0.01" required />
                                 </div>
 
                                 <div class="space-y-2">
@@ -173,6 +189,7 @@ const confirmDeleteMedia = () => {
                                         id="in_stock"
                                         v-model="productForm.in_stock"
                                         class="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                                        :class="aiClass('in_stock')"
                                     >
                                         <option :value="true">{{ t('supplier.inStock') }}</option>
                                         <option :value="false">{{ t('supplier.outOfStock') }}</option>
@@ -182,12 +199,12 @@ const confirmDeleteMedia = () => {
 
                             <div class="space-y-2">
                                 <Label for="description">{{ t('supplier.shortDescription') }}</Label>
-                                <Input id="description" v-model="productForm.description" type="text" />
+                                <Input id="description" :class="aiClass('description')" v-model="productForm.description" type="text" />
                             </div>
 
                             <div class="space-y-2">
                                 <Label for="long_description">{{ t('supplier.longDescription') }}</Label>
-                                <Textarea id="long_description" v-model="productForm.long_description" rows="4" />
+                                <Textarea id="long_description" v-model="productForm.long_description" rows="6" :class="aiClass('long_description')" />
                             </div>
 
                             <Button type="submit" class="gap-2" :disabled="productForm.processing">

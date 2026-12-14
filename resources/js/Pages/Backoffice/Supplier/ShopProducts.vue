@@ -3,10 +3,11 @@ import SupplierLayout from '@/Layouts/SupplierLayout.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import CopyShopLinkButton from '@/components/supplier/CopyShopLinkButton.vue';
+import FormAiAssistant from '@/components/supplier/FormAiAssistant.vue';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
     Dialog,
-    DialogContent,
+    DialogScrollContent,
     DialogDescription,
     DialogFooter,
     DialogHeader,
@@ -17,7 +18,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import axios from 'axios';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
-import { Boxes, Eye, FolderTree, Package, Plus, Search, Store, Trash2 } from 'lucide-vue-next';
+import { Boxes, Eye, FolderTree, Package, Plus, Search, Store, Trash2, X } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
@@ -109,15 +110,27 @@ const mediaCount = computed(() =>
     props.products.reduce((total, product) => total + (product.medias?.length ?? 0), 0),
 );
 
+// Champs remplis par l'IA, mis en évidence jusqu'à l'enregistrement.
+const aiFilled = ref([]);
+const aiClass = (field) => (aiFilled.value.includes(field) ? 'ring-2 ring-primary/50 bg-primary/5' : '');
+
+// On ajoute les fichiers au lieu de remplacer la liste : la photo envoyée à l'IA y est déjà.
 const onMediaChange = (event) => {
-    form.medias = Array.from(event.target.files ?? []);
+    form.medias = [...form.medias, ...Array.from(event.target.files ?? [])];
+    event.target.value = '';
+};
+
+const removeMedia = (index) => {
+    form.medias = form.medias.filter((_, i) => i !== index);
 };
 
 const loadCategories = async () => {
     categoriesLoading.value = true;
     try {
         const { data } = await axios.get(route('backoffice.supplier.categories.index'));
-        availableCategories.value = data.categories ?? [];
+        availableCategories.value = data.categories ?? availableCategories.value;
+    } catch {
+        // On garde les catégories déjà fournies par la page.
     } finally {
         categoriesLoading.value = false;
     }
@@ -135,6 +148,7 @@ const submitProduct = () => {
         onSuccess: () => {
             addProductDialogOpen.value = false;
             form.reset();
+            aiFilled.value = [];
         },
     });
 };
@@ -182,46 +196,46 @@ const confirmDeleteProduct = () => {
                     </Button>
                 </div>
 
-                <div class="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <div class="grid min-w-0 gap-3 grid-cols-2 md:grid-cols-4">
                     <Card>
-                        <CardContent class="p-5">
+                        <CardContent class="p-3">
                             <div class="flex items-center justify-between">
                                 <div>
                                     <p class="text-sm text-muted-foreground">{{ t('supplier.productCount') }}</p>
-                                    <p class="mt-1 text-2xl font-semibold">{{ productsCount }}</p>
+                                    <p class="mt-1 text-xl font-semibold">{{ productsCount }}</p>
                                 </div>
                                 <Package class="h-5 w-5 text-primary" />
                             </div>
                         </CardContent>
                     </Card>
                     <Card>
-                        <CardContent class="p-5">
+                        <CardContent class="p-3">
                             <div class="flex items-center justify-between">
                                 <div>
                                     <p class="text-sm text-muted-foreground">{{ t('supplier.dominantCategory') }}</p>
-                                    <p class="mt-1 text-lg font-semibold">{{ dominantCategory }}</p>
+                                    <p class="mt-1 text-sm font-semibold">{{ dominantCategory }}</p>
                                 </div>
                                 <FolderTree class="h-5 w-5 text-primary" />
                             </div>
                         </CardContent>
                     </Card>
                     <Card>
-                        <CardContent class="p-5">
+                        <CardContent class="p-3">
                             <div class="flex items-center justify-between">
                                 <div>
                                     <p class="text-sm text-muted-foreground">{{ t('supplier.uploadedMedia') }}</p>
-                                    <p class="mt-1 text-2xl font-semibold">{{ mediaCount }}</p>
+                                    <p class="mt-1 text-xl font-semibold">{{ mediaCount }}</p>
                                 </div>
                                 <Boxes class="h-5 w-5 text-primary" />
                             </div>
                         </CardContent>
                     </Card>
                     <Card>
-                        <CardContent class="p-5">
+                        <CardContent class="p-3">
                             <div class="flex items-center justify-between">
                                 <div>
                                     <p class="text-sm text-muted-foreground">{{ t('supplier.shop') }}</p>
-                                    <p class="mt-1 text-lg font-semibold line-clamp-1">{{ shop.name }}</p>
+                                    <p class="mt-1 text-sm font-semibold line-clamp-1">{{ shop.name }}</p>
                                 </div>
                                 <Store class="h-5 w-5 text-primary" />
                             </div>
@@ -277,7 +291,7 @@ const confirmDeleteProduct = () => {
                                             </div>
                                         </td>
                                         <td class="px-4 py-3">{{ product.category?.name || t('supplier.noCategory') }}</td>
-                                        <td class="px-4 py-3">{{ product.price }} FCFA</td>
+                                        <td class="px-4 py-3">{{ $fcfa(product.price) }}</td>
                                         <td class="px-4 py-3">
                                             <Badge :variant="product.in_stock ? 'secondary' : 'outline'">
                                                 {{ product.in_stock ? t('supplier.inStock') : t('supplier.outOfStock') }}
@@ -316,7 +330,7 @@ const confirmDeleteProduct = () => {
     </SupplierLayout>
 
     <Dialog :open="addProductDialogOpen" @update:open="addProductDialogOpen = $event">
-        <DialogContent class="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
+        <DialogScrollContent class="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
             <DialogHeader>
                 <DialogTitle>{{ t('supplier.addProductTitle') }}</DialogTitle>
                 <DialogDescription>
@@ -325,10 +339,12 @@ const confirmDeleteProduct = () => {
             </DialogHeader>
 
             <form class="space-y-4" @submit.prevent="submitProduct">
+                <FormAiAssistant v-model:highlighted="aiFilled" kind="product" :shop-id="shop.id" :form="form" attach-photo />
+
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div class="space-y-2 sm:col-span-2">
                         <Label for="product-name">{{ t('supplier.name') }}</Label>
-                        <Input id="product-name" v-model="form.name" type="text" required />
+                        <Input id="product-name" v-model="form.name" type="text" required :class="aiClass('name')" />
                         <p v-if="form.errors.name" class="text-sm text-destructive">{{ form.errors.name }}</p>
                     </div>
 
@@ -338,6 +354,7 @@ const confirmDeleteProduct = () => {
                             id="product-category"
                             v-model="form.category_id"
                             class="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                            :class="aiClass('category_id')"
                         >
                             <option value="">{{ t('supplier.noCategory') }}</option>
                             <option v-for="category in availableCategories" :key="category.id" :value="category.id">
@@ -357,6 +374,7 @@ const confirmDeleteProduct = () => {
                             id="product-origin"
                             v-model="form.origin"
                             class="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                            :class="aiClass('origin')"
                         >
                             <option value="local">{{ t('supplier.local') }}</option>
                             <option value="imported">{{ t('supplier.imported') }}</option>
@@ -366,13 +384,13 @@ const confirmDeleteProduct = () => {
 
                     <div class="space-y-2">
                         <Label for="product-price">{{ t('supplier.price') }}</Label>
-                        <Input id="product-price" v-model="form.price" type="number" min="0" step="0.01" required />
+                        <Input id="product-price" v-model="form.price" type="number" min="0" step="0.01" required :class="aiClass('price')" />
                         <p v-if="form.errors.price" class="text-sm text-destructive">{{ form.errors.price }}</p>
                     </div>
 
                     <div class="space-y-2">
                         <Label for="product-promo-price">{{ t('supplier.promoPrice') }}</Label>
-                        <Input id="product-promo-price" v-model="form.promotion_price" type="number" min="0" step="0.01" />
+                        <Input id="product-promo-price" v-model="form.promotion_price" type="number" min="0" step="0.01" :class="aiClass('promotion_price')" />
                         <p v-if="form.errors.promotion_price" class="text-sm text-destructive">
                             {{ form.errors.promotion_price }}
                         </p>
@@ -380,7 +398,7 @@ const confirmDeleteProduct = () => {
 
                     <div class="space-y-2">
                         <Label for="product-quantity">{{ t('supplier.quantityLabel') }}</Label>
-                        <Input id="product-quantity" v-model="form.quantity" type="number" min="0" step="0.01" required />
+                        <Input id="product-quantity" v-model="form.quantity" type="number" min="0" step="0.01" required :class="aiClass('quantity')" />
                         <p v-if="form.errors.quantity" class="text-sm text-destructive">{{ form.errors.quantity }}</p>
                     </div>
 
@@ -390,6 +408,7 @@ const confirmDeleteProduct = () => {
                             id="product-stock"
                             v-model="form.in_stock"
                             class="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                            :class="aiClass('in_stock')"
                         >
                             <option :value="true">{{ t('supplier.inStock') }}</option>
                             <option :value="false">{{ t('supplier.outOfStock') }}</option>
@@ -400,13 +419,13 @@ const confirmDeleteProduct = () => {
 
                 <div class="space-y-2">
                     <Label for="product-description">{{ t('supplier.shortDescription') }}</Label>
-                    <Input id="product-description" v-model="form.description" type="text" />
+                    <Input id="product-description" v-model="form.description" type="text" :class="aiClass('description')" />
                     <p v-if="form.errors.description" class="text-sm text-destructive">{{ form.errors.description }}</p>
                 </div>
 
                 <div class="space-y-2">
                     <Label for="product-long-description">{{ t('supplier.longDescription') }}</Label>
-                    <Textarea id="product-long-description" v-model="form.long_description" rows="4" />
+                    <Textarea id="product-long-description" v-model="form.long_description" rows="6" :class="aiClass('long_description')" />
                     <p v-if="form.errors.long_description" class="text-sm text-destructive">
                         {{ form.errors.long_description }}
                     </p>
@@ -424,6 +443,23 @@ const confirmDeleteProduct = () => {
                     <p class="text-xs text-muted-foreground">
                         {{ t('supplier.mediaHint') }}
                     </p>
+                    <ul v-if="form.medias.length" class="space-y-1 text-xs">
+                        <li
+                            v-for="(file, index) in form.medias"
+                            :key="`${file.name}-${index}`"
+                            class="flex items-center justify-between gap-2 rounded-md border border-border px-2 py-1"
+                        >
+                            <span class="truncate">{{ file.name }}</span>
+                            <button
+                                type="button"
+                                class="text-muted-foreground hover:text-destructive"
+                                :aria-label="t('common.delete')"
+                                @click="removeMedia(index)"
+                            >
+                                <X class="h-3.5 w-3.5" />
+                            </button>
+                        </li>
+                    </ul>
                     <p v-if="form.errors.medias" class="text-sm text-destructive">{{ form.errors.medias }}</p>
                     <p v-if="form.errors['medias.0']" class="text-sm text-destructive">{{ form.errors['medias.0'] }}</p>
                 </div>
@@ -435,11 +471,11 @@ const confirmDeleteProduct = () => {
                     </Button>
                 </DialogFooter>
             </form>
-        </DialogContent>
+    </DialogScrollContent>
     </Dialog>
 
     <Dialog :open="deleteProductDialogOpen" @update:open="deleteProductDialogOpen = $event">
-        <DialogContent class="sm:max-w-md">
+        <DialogScrollContent class="sm:max-w-md">
             <DialogHeader>
                 <DialogTitle>{{ t('supplier.deleteConfirmTitle') }}</DialogTitle>
                 <DialogDescription>
@@ -463,6 +499,6 @@ const confirmDeleteProduct = () => {
                     {{ t('common.delete') }}
                 </Button>
             </DialogFooter>
-        </DialogContent>
+    </DialogScrollContent>
     </Dialog>
 </template>

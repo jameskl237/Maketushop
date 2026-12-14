@@ -1,16 +1,13 @@
 <script setup>
-import ActiveFilters from '@/components/products/listing/ActiveFilters.vue';
-import FiltersPanel from '@/components/products/listing/FiltersPanel.vue';
+import ProductCard from '@/components/products/listing/ProductCard.vue';
 import ProductsNavbar from '@/components/products/layout/ProductsNavbar.vue';
-import ProductsGrid from '@/components/products/listing/ProductsGrid.vue';
-import ResultsCount from '@/components/products/listing/ResultsCount.vue';
-import SearchBar from '@/components/products/listing/SearchBar.vue';
-import SortDropdown from '@/components/products/listing/SortDropdown.vue';
-import { Button } from '@/components/ui/button';
+import BottomNav from '@/components/shop/BottomNav.vue';
+import { Input } from '@/components/ui/input';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { useFilters } from '@/composables/useFilters';
 import { useSearch } from '@/composables/useSearch';
 import { Head, Link, router } from '@inertiajs/vue3';
-import { Filter } from 'lucide-vue-next';
+import { Search, SlidersHorizontal, X } from 'lucide-vue-next';
 import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
@@ -22,12 +19,11 @@ const props = defineProps({
 });
 
 const loading = ref(false);
-const mobileCategoryDropdownOpen = ref(false);
 const { t } = useI18n();
 
 const state = reactive({
     search: props.filters.search || '',
-    categories: [...(props.filters.categories || [])],
+    categories: [...(props.filters.categories || [])].map(Number),
     locations: [...(props.filters.locations || [])],
     price_min: props.filters.price_min || '',
     price_max: props.filters.price_max || '',
@@ -36,39 +32,25 @@ const state = reactive({
 });
 
 const { hasActiveFilters, toQueryParams } = useFilters(state);
-const { search, isSearching } = useSearch(() => applyFilters(), 500);
+const { search } = useSearch(() => applyFilters(), 500);
 
-const activeFilterChips = computed(() => {
-    const chips = [];
-    const sortLabelMap = {
-        newest: t('productsPage.sortNewest'),
-        price_asc: t('productsPage.sortPriceAsc'),
-        price_desc: t('productsPage.sortPriceDesc'),
-        popular: t('productsPage.sortPopular'),
-    };
+const sortOptions = computed(() => [
+    { value: 'newest', label: t('productsPage.sort.newest') },
+    { value: 'popular', label: t('productsPage.sort.popular') },
+    { value: 'price_asc', label: t('productsPage.sort.priceAsc') },
+    { value: 'price_desc', label: t('productsPage.sort.priceDesc') },
+]);
 
-    if (state.search) chips.push({ key: 'search', label: t('productsPage.searchChip', { value: state.search }) });
-    if (state.in_stock) chips.push({ key: 'in_stock', label: t('productsPage.inStockChip') });
-    if (state.price_min) chips.push({ key: 'price_min', label: t('productsPage.priceMinChip', { value: state.price_min }) });
-    if (state.price_max) chips.push({ key: 'price_max', label: t('productsPage.priceMaxChip', { value: state.price_max }) });
-    if (state.sort && state.sort !== 'newest') chips.push({ key: 'sort', label: t('productsPage.sortChip', { value: sortLabelMap[state.sort] || state.sort }) });
-
-    state.categories.forEach((categoryId) => {
-        const category = props.availableCategories.find((item) => item.id === categoryId);
-        chips.push({ key: `category-${categoryId}`, type: 'category', value: categoryId, label: t('productsPage.categoryChip', { value: category?.name || categoryId }) });
-    });
-
-    state.locations.forEach((location) => {
-        chips.push({ key: `location-${location}`, type: 'location', value: location, label: t('productsPage.cityChip', { value: location }) });
-    });
-
-    return chips;
-});
+const total = computed(() => props.products.total ?? props.products.data?.length ?? 0);
+const activeCategoryName = computed(() =>
+    props.availableCategories.find((c) => Number(c.id) === state.categories[0])?.name,
+);
 
 const applyFilters = () => {
     loading.value = true;
     router.get(route('products.index'), toQueryParams(), {
         preserveState: true,
+        preserveScroll: true,
         replace: true,
         onFinish: () => {
             loading.value = false;
@@ -76,192 +58,203 @@ const applyFilters = () => {
     });
 };
 
-watch(
-    () => state.search,
-    () => {
-        search();
-    },
-);
+watch(() => state.search, () => search());
+watch(() => [state.categories, state.locations, state.in_stock, state.sort], () => applyFilters(), { deep: true });
 
-watch(
-    () => [state.sort, state.in_stock, state.price_min, state.price_max],
-    () => {
-        applyFilters();
-    },
-);
-
-watch(
-    () => state.categories,
-    () => {
-        applyFilters();
-    },
-    { deep: true },
-);
-
-watch(
-    () => state.locations,
-    () => {
-        applyFilters();
-    },
-    { deep: true },
-);
-
-const toggleCategory = (categoryId) => {
-    if (state.categories.includes(categoryId)) {
-        state.categories = state.categories.filter((id) => id !== categoryId);
-        return;
-    }
-    state.categories.push(categoryId);
+const selectCategory = (categoryId) => {
+    state.categories = categoryId === null || state.categories.includes(categoryId) ? [] : [categoryId];
 };
 
 const toggleLocation = (city) => {
-    if (state.locations.includes(city)) {
-        state.locations = state.locations.filter((item) => item !== city);
-        return;
-    }
-    state.locations.push(city);
-};
-
-const clearSearch = () => {
-    state.search = '';
+    state.locations = state.locations.includes(city)
+        ? state.locations.filter((c) => c !== city)
+        : [...state.locations, city];
 };
 
 const resetFilters = () => {
-    state.search = '';
-    state.categories = [];
-    state.locations = [];
-    state.price_min = '';
-    state.price_max = '';
-    state.in_stock = false;
-    state.sort = 'newest';
-    applyFilters();
-};
-
-const removeFilter = (filter) => {
-    if (filter.key === 'search') state.search = '';
-    if (filter.key === 'in_stock') state.in_stock = false;
-    if (filter.key === 'price_min') state.price_min = '';
-    if (filter.key === 'price_max') state.price_max = '';
-    if (filter.key === 'sort') state.sort = 'newest';
-    if (filter.type === 'category') state.categories = state.categories.filter((id) => id !== filter.value);
-    if (filter.type === 'location') state.locations = state.locations.filter((city) => city !== filter.value);
+    Object.assign(state, { search: '', categories: [], locations: [], price_min: '', price_max: '', in_stock: false, sort: 'newest' });
 };
 </script>
 
 <template>
     <Head :title="t('productsPage.headTitle')" />
 
-    <div>
+    <div class="min-h-screen bg-background text-foreground">
         <ProductsNavbar />
-        <div class="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
-            <div class="flex flex-col gap-4">
-                <div class="flex items-center justify-between gap-3">
-                    <h1 class="text-2xl font-bold">{{ t('productsPage.title') }}</h1>
-                    <Link href="/" class="text-sm text-muted-foreground underline-offset-4 hover:underline">
-                        {{ t('public.backHome') }}
-                    </Link>
+
+        <main class="mx-auto max-w-[1500px] px-3 py-4 sm:px-4 lg:px-6 lg:py-6">
+            <!-- ── Mobile : titre, recherche, pastilles ── -->
+            <section class="space-y-3 lg:hidden">
+                <h1 class="font-display text-2xl font-extrabold leading-tight">{{ t('productsPage.title') }}</h1>
+                <div class="relative">
+                    <Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-shop-light" />
+                    <Input
+                        v-model="state.search"
+                        type="search"
+                        class="h-11 rounded-xl border-border bg-card pl-10 pr-10 text-base shadow-none placeholder:text-shop-light"
+                        :placeholder="t('productsPage.searchPlaceholder')"
+                    />
+                    <button
+                        v-if="state.search"
+                        type="button"
+                        class="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-shop-muted hover:bg-muted"
+                        @click="state.search = ''"
+                    >
+                        <X class="h-4 w-4" />
+                    </button>
                 </div>
-                <SearchBar v-model="state.search" :is-searching="isSearching" @clear="clearSearch" />
-            </div>
+                <ScrollArea>
+                    <div class="flex min-w-max gap-2 pb-1">
+                        <button
+                            type="button"
+                            class="h-8 rounded-full border px-3.5 text-[13px] font-medium"
+                            :class="!state.categories.length ? 'border-primary bg-primary text-white' : 'border-border bg-card text-shop-muted'"
+                            @click="selectCategory(null)"
+                        >{{ t('shopChrome.header.all') }}</button>
+                        <button
+                            v-for="category in availableCategories"
+                            :key="category.id"
+                            type="button"
+                            class="h-8 rounded-full border px-3.5 text-[13px] font-medium"
+                            :class="state.categories.includes(Number(category.id)) ? 'border-primary bg-primary text-white' : 'border-border bg-card text-shop-muted'"
+                            @click="selectCategory(Number(category.id))"
+                        >{{ category.name }}</button>
+                    </div>
+                </ScrollArea>
+            </section>
 
-            <div class="flex items-center justify-between gap-4">
-                <ResultsCount :total="products.total || 0" />
-                <div class="flex items-center gap-2">
-                    <SortDropdown v-model="state.sort" />
-                    <div class="relative lg:hidden">
-                        <Button type="button" variant="outline" class="gap-2" @click="mobileCategoryDropdownOpen = !mobileCategoryDropdownOpen">
-                            <Filter class="h-4 w-4" />
-                            {{ t('productsPage.filterCategories') }}
-                        </Button>
+            <div class="mt-3 lg:mt-0 lg:flex lg:gap-6">
+                <!-- ── Desktop : filtres ── -->
+                <aside class="hidden w-64 shrink-0 lg:block">
+                    <div class="sticky top-[120px] space-y-6 rounded-xl border border-border bg-card p-5">
+                        <div class="flex items-center justify-between">
+                            <h2 class="flex items-center gap-2 text-base font-bold">
+                                <SlidersHorizontal class="h-4 w-4" /> {{ t('productsPage.filters') }}
+                            </h2>
+                            <button v-if="hasActiveFilters" type="button" class="text-sm font-medium text-primary hover:underline" @click="resetFilters">
+                                {{ t('productsPage.reset') }}
+                            </button>
+                        </div>
 
-                        <div
-                            v-if="mobileCategoryDropdownOpen"
-                            class="absolute right-0 top-12 z-50 w-64 rounded-lg border border-border bg-background p-3 shadow-lg"
-                        >
-                            <p class="mb-2 text-sm font-semibold">{{ t('productsPage.filterByCategories') }}</p>
-                            <div class="max-h-64 space-y-2 overflow-y-auto">
-                                <label
-                                    v-for="category in availableCategories"
-                                    :key="category.id"
-                                    class="flex cursor-pointer items-center gap-2 text-sm text-muted-foreground"
-                                >
-                                    <input
-                                        type="checkbox"
-                                        class="h-4 w-4 rounded border-input"
-                                        :checked="state.categories.includes(category.id)"
-                                        @change="toggleCategory(category.id)"
-                                    />
-                                    <span>{{ category.name }}</span>
-                                </label>
-                            </div>
+                        <div>
+                            <h3 class="mb-2 text-sm font-bold">{{ t('productsPage.category') }}</h3>
+                            <ul class="max-h-72 space-y-0.5 overflow-y-auto pr-1 text-sm">
+                                <li>
+                                    <button
+                                        type="button"
+                                        class="w-full rounded-md px-2 py-1.5 text-left hover:bg-muted"
+                                        :class="!state.categories.length ? 'font-bold text-primary' : 'text-shop-muted'"
+                                        @click="selectCategory(null)"
+                                    >{{ t('shopChrome.header.allCategories') }}</button>
+                                </li>
+                                <li v-for="category in availableCategories" :key="category.id">
+                                    <button
+                                        type="button"
+                                        class="w-full rounded-md px-2 py-1.5 text-left hover:bg-muted"
+                                        :class="state.categories.includes(Number(category.id)) ? 'font-bold text-primary' : 'text-shop-muted'"
+                                        @click="selectCategory(Number(category.id))"
+                                    >{{ category.name }}</button>
+                                </li>
+                            </ul>
+                        </div>
 
-                            <div class="mt-3 space-y-2 border-t border-border pt-3">
-                                <p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{{ t('public.price') }}</p>
-                                <div class="grid grid-cols-2 gap-2">
-                                    <input
-                                        v-model="state.price_min"
-                                        type="number"
-                                        min="0"
-                                        :placeholder="t('public.min')"
-                                        class="h-9 rounded-md border border-input bg-background px-2 text-xs"
-                                    />
-                                    <input
-                                        v-model="state.price_max"
-                                        type="number"
-                                        min="0"
-                                        :placeholder="t('public.max')"
-                                        class="h-9 rounded-md border border-input bg-background px-2 text-xs"
-                                    />
-                                </div>
-                            </div>
+                        <div>
+                            <h3 class="mb-2 text-sm font-bold">{{ t('productsPage.price') }}</h3>
+                            <form class="flex items-center gap-2" @submit.prevent="applyFilters">
+                                <input
+                                    v-model="state.price_min"
+                                    type="number"
+                                    min="0"
+                                    :placeholder="t('productsPage.min')"
+                                    class="h-9 w-full min-w-0 rounded-lg border-border bg-background px-2.5 text-sm text-foreground placeholder:text-shop-light focus:border-primary focus:ring-primary"
+                                />
+                                <span class="text-shop-light">–</span>
+                                <input
+                                    v-model="state.price_max"
+                                    type="number"
+                                    min="0"
+                                    :placeholder="t('productsPage.max')"
+                                    class="h-9 w-full min-w-0 rounded-lg border-border bg-background px-2.5 text-sm text-foreground placeholder:text-shop-light focus:border-primary focus:ring-primary"
+                                />
+                                <button type="submit" class="h-9 shrink-0 rounded-lg border border-border bg-muted px-3 text-sm font-bold hover:bg-muted/70">OK</button>
+                            </form>
+                        </div>
 
-                            <Button type="button" variant="outline" class="mt-3 w-full" @click="mobileCategoryDropdownOpen = false">
-                                {{ t('public.close') }}
-                            </Button>
+                        <label class="flex cursor-pointer items-center gap-2.5 text-sm">
+                            <input v-model="state.in_stock" type="checkbox" class="h-4 w-4 rounded border-border bg-background text-primary focus:ring-primary" />
+                            {{ t('productsPage.inStockOnly') }}
+                        </label>
+
+                        <div v-if="availableLocations.length">
+                            <h3 class="mb-2 text-sm font-bold">{{ t('productsPage.city') }}</h3>
+                            <ul class="max-h-48 space-y-1.5 overflow-y-auto text-sm">
+                                <li v-for="city in availableLocations" :key="city">
+                                    <label class="flex cursor-pointer items-center gap-2.5 text-shop-muted">
+                                        <input
+                                            type="checkbox"
+                                            :checked="state.locations.includes(city)"
+                                            class="h-4 w-4 rounded border-border bg-background text-primary focus:ring-primary"
+                                            @change="toggleLocation(city)"
+                                        />
+                                        {{ city }}
+                                    </label>
+                                </li>
+                            </ul>
                         </div>
                     </div>
-                </div>
-            </div>
-
-            <ActiveFilters
-                :filters="activeFilterChips"
-                @remove="removeFilter"
-                @reset="resetFilters"
-            />
-
-            <div class="grid gap-6 lg:grid-cols-[280px_1fr]">
-                <aside class="hidden rounded-xl border border-border p-4 lg:block">
-                    <FiltersPanel
-                        :categories="availableCategories"
-                        :locations="availableLocations"
-                        :filters="state"
-                        :has-active-filters="hasActiveFilters"
-                        @toggle-category="toggleCategory"
-                        @toggle-location="toggleLocation"
-                        @reset="resetFilters"
-                    />
                 </aside>
 
-                <section class="space-y-6">
-                    <ProductsGrid :products="products.data || []" :loading="loading" />
+                <!-- ── Résultats ── -->
+                <section class="min-w-0 flex-1">
+                    <div class="mb-3 flex flex-wrap items-center justify-between gap-3 lg:mb-4 lg:rounded-xl lg:border lg:border-border lg:bg-card lg:px-4 lg:py-3">
+                        <p class="text-sm text-shop-muted">
+                            <span class="font-bold text-foreground">{{ t('productsPage.results', { count: total }) }}</span>
+                            <template v-if="state.search"> {{ t('productsPage.for') }} <span class="font-bold text-primary">« {{ state.search }} »</span></template>
+                            <template v-if="activeCategoryName"> · {{ activeCategoryName }}</template>
+                        </p>
+                        <label class="flex items-center gap-2 text-sm">
+                            <span class="text-shop-muted">{{ t('productsPage.sortBy') }}</span>
+                            <select
+                                v-model="state.sort"
+                                class="h-9 rounded-lg border-border bg-card py-0 pl-3 pr-8 text-sm text-foreground focus:border-primary focus:ring-primary"
+                            >
+                                <option v-for="option in sortOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+                            </select>
+                        </label>
+                    </div>
 
-                    <div v-if="products.links?.length > 3" class="flex flex-wrap items-center gap-2">
+                    <div v-if="loading" class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+                        <div v-for="index in 10" :key="index" class="h-80 animate-pulse rounded-xl bg-card" />
+                    </div>
+                    <div v-else-if="products.data?.length" class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+                        <ProductCard v-for="product in products.data" :key="product.id" :product="product" />
+                    </div>
+                    <div v-else class="rounded-xl border border-dashed border-border bg-card p-10 text-center">
+                        <p class="text-base font-semibold">{{ t('productsPage.empty') }}</p>
+                        <button v-if="hasActiveFilters" type="button" class="mt-3 text-sm font-bold text-primary hover:underline" @click="resetFilters">
+                            {{ t('productsPage.reset') }}
+                        </button>
+                    </div>
+
+                    <nav v-if="products.links?.length > 3" class="mt-8 flex flex-wrap items-center justify-center gap-1.5">
                         <Link
                             v-for="(link, index) in products.links"
                             :key="`${link.label}-${index}`"
                             :href="link.url || '#'"
-                            class="rounded-md border px-3 py-1.5 text-sm"
-                            :class="link.active ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-muted-foreground'"
-                            :disabled="!link.url"
+                            class="min-w-[38px] rounded-lg border px-3 py-2 text-center text-sm font-medium"
+                            :class="[
+                                link.active ? 'border-primary bg-primary text-white' : 'border-border bg-card text-foreground hover:bg-muted',
+                                !link.url ? 'pointer-events-none opacity-40' : '',
+                            ]"
                             preserve-scroll
-                            preserve-state
                         >
                             <span v-html="link.label" />
                         </Link>
-                    </div>
+                    </nav>
                 </section>
             </div>
-        </div>
+        </main>
+
+        <BottomNav />
     </div>
 </template>
-

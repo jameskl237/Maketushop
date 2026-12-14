@@ -56,11 +56,15 @@ class ProductController extends Controller
                 'shop:id,name,logo,phone,user_id',
                 'shop.user:id,phone',
             ])
-            ->get(['id', 'shop_id']);
+            ->get(['id', 'name', 'price', 'shop_id']);
 
         $metadata = $products->mapWithKeys(function (Product $product) {
             return [
                 $product->id => [
+                    // Prix faisant foi : une ligne de panier périmée ou incomplète
+                    // est réalignée sur la base plutôt que sur le localStorage.
+                    'name' => $product->name,
+                    'price' => (float) $product->price,
                     'shop' => [
                         'id' => $product->shop?->id,
                         'name' => $product->shop?->name ?? 'Boutique inconnue',
@@ -81,11 +85,13 @@ class ProductController extends Controller
         $query = Product::query()
             ->with([
                 'category:id,name,slug',
-                'shop:id,name,city,phone,logo,user_id',
+                'shop' => fn ($q) => $q->select(['id', 'name', 'city', 'phone', 'logo', 'user_id'])->withRatingStats(),
                 'shop.user:id,phone',
                 'medias:id,product_id,url,type,is_principal',
             ])
-            ->withCount('orders as sold_count');
+            ->withCount('orders as sold_count')
+            ->withAvg('ratings as average_rating', 'score')
+            ->withCount('ratings as ratings_count');
 
         if ($search = trim((string) $request->input('search', ''))) {
             $query->where(function ($q) use ($search): void {
@@ -138,8 +144,9 @@ class ProductController extends Controller
                 break;
         }
 
+        // 20 = multiple de 4 et 5 colonnes : grille pleine sur desktop.
         $products = $query
-            ->paginate(15)
+            ->paginate(20)
             ->through(fn (Product $product) => $this->transformProduct($product))
             ->withQueryString();
 
@@ -169,17 +176,20 @@ class ProductController extends Controller
 
     public function shopShow(Request $request, Shop $shop): Response
     {
-        $shop->loadCount('products');
+        $shop->loadCount('products')
+            ->loadAvg('ratings as average_rating', 'score')
+            ->loadCount('ratings as ratings_count');
 
         $query = Product::query()
             ->where('shop_id', $shop->id)
             ->with([
                 'category:id,name,slug',
-                'shop:id,name,city,phone,logo,user_id',
+                'shop' => fn ($q) => $q->select(['id', 'name', 'city', 'phone', 'logo', 'user_id'])->withRatingStats(),
                 'shop.user:id,phone',
                 'medias:id,product_id,url,type,is_principal',
             ])
-            ->withCount('orders as sold_count');
+            ->withCount('orders as sold_count')
+            ->withRatingStats();
 
         if ($search = trim((string) $request->input('search', ''))) {
             $query->where(function ($q) use ($search): void {
@@ -224,6 +234,40 @@ class ProductController extends Controller
             ->orderBy('name')
             ->get(['id', 'name', 'slug']);
 
+        // Services actifs de la boutique (séparés des produits)
+        $services = \App\Models\Service::query()
+            ->where('shop_id', $shop->id)
+            ->where('is_active', true)
+            ->with([
+                'category:id,name,slug',
+                'shop' => fn ($q) => $q->select(['id', 'name', 'city', 'phone', 'logo', 'user_id'])->withRatingStats(),
+                'shop.user:id,phone',
+                'medias:id,service_id,url,type,is_principal',
+            ])
+            ->withAvg('ratings as average_rating', 'score')
+            ->withCount('ratings as ratings_count')
+            ->latest()
+            ->get()
+            ->map(fn ($service) => $this->transformShopService($service))
+            ->values();
+
+        $userRating = $request->user()
+            ? (int) ($shop->ratings()->where('user_id', $request->user()->id)->value('score') ?? 0) ?: null
+            : null;
+
+        $shopReviews = $shop->ratings()
+            ->with('user:id,name')
+            ->latest()
+            ->get()
+            ->map(fn ($rating) => [
+                'id' => $rating->id,
+                'score' => (int) $rating->score,
+                'comment' => $rating->comment,
+                'author' => $rating->user?->name ?? 'Client',
+                'created_at' => optional($rating->created_at)->toDateString(),
+            ])
+            ->values();
+
         return Inertia::render('Shops/Show', [
             'shop' => [
                 'id' => $shop->id,
@@ -232,16 +276,20 @@ class ProductController extends Controller
                 'city' => $shop->city,
                 'district' => $shop->district,
                 'logo' => $shop->logo_url,
-                'banner_image' => null,
+                'banner_image' => $shop->banner_url,
                 'tagline' => $shop->description ? Str::limit($shop->description, 80) : null,
                 'verified' => true,
                 'products_count' => (int) $shop->products_count,
-                'rating' => 4.8,
-                'reviews_count' => 0,
+                'services_count' => $services->count(),
+                'rating' => $shop->average_rating,
+                'reviews_count' => $shop->ratings_count,
+                'user_rating' => $userRating,
+                'reviews' => $shopReviews,
                 'response_time' => '< 1h',
                 'phone' => $shop->phone,
             ],
             'products' => $products,
+            'services' => $services,
             'filters' => [
                 'search' => (string) $request->input('search', ''),
                 'categories' => $categories,
@@ -253,45 +301,127 @@ class ProductController extends Controller
         ]);
     }
 
-    public function show(Product $product): Response
+    /**
+     * Transformation légère d'un service pour l'affichage en ServiceCard
+     * sur la page boutique.
+     */
+    private function transformShopService(\App\Models\Service $service): array
+    {
+        $images = $service->medias
+            ->where('type', 'image')
+            ->values()
+            ->map(fn ($media) => [
+                'id' => $media->id,
+                'url' => $media->full_url ?? null,
+                'is_main' => (bool) $media->is_principal,
+            ])
+            ->values();
+
+        $mainImage = optional($images->firstWhere('is_main', true))['url']
+            ?? optional($images->first())['url'];
+
+        $quoteOnly = (bool) $service->quote_only || $service->price === null;
+
+        return [
+            'id' => $service->id,
+            'name' => $service->title,
+            'current_price' => $quoteOnly ? null : (float) $service->price,
+            'quote_only' => $quoteOnly,
+            'average_rating' => $service->average_rating,
+            'ratings_count' => $service->ratings_count,
+            'city' => $service->city,
+            'is_new' => optional($service->created_at)->gt(now()->subDays(14)) ?? false,
+            'category' => $service->category ? ['id' => $service->category->id, 'name' => $service->category->name] : null,
+            'shop' => $service->shop ? [
+                'id' => $service->shop->id,
+                'name' => $service->shop->name,
+                'owner_phone' => $service->shop->phone ?: $service->shop?->user?->phone,
+            ] : null,
+            'main_image' => $mainImage,
+            'images' => $images,
+        ];
+    }
+
+    public function show(Request $request, Product $product): Response
     {
         $product->load([
             'category:id,name,slug',
-            'shop:id,name,city,phone,logo,user_id',
+            'shop' => fn ($q) => $q->select(['id', 'name', 'city', 'phone', 'logo', 'user_id'])->withRatingStats(),
             'shop.user:id,name,phone',
             'medias:id,product_id,url,type,is_principal',
-        ])->loadCount('orders as sold_count');
+            'ratings' => fn ($q) => $q->with('user:id,name')->latest(),
+        ])
+            ->loadCount('orders as sold_count')
+            ->loadAvg('ratings as average_rating', 'score')
+            ->loadCount('ratings as ratings_count');
 
         $relatedProducts = Product::query()
             ->where('category_id', $product->category_id)
             ->whereKeyNot($product->id)
             ->with([
                 'category:id,name,slug',
-                'shop:id,name,city,phone,logo,user_id',
+                'shop' => fn ($q) => $q->select(['id', 'name', 'city', 'phone', 'logo', 'user_id'])->withRatingStats(),
                 'shop.user:id,phone',
                 'medias:id,product_id,url,type,is_principal',
             ])
             ->withCount('orders as sold_count')
+            ->withRatingStats()
             ->latest()
             ->limit(8)
             ->get()
             ->map(fn (Product $related) => $this->transformProduct($related))
             ->values();
 
+        $payload = $this->transformProduct($product, true);
+        $payload['reviews'] = $this->mapReviews($product->ratings);
+        $payload['user_rating'] = $this->userRatingFor($request, $product);
+
         return Inertia::render('Products/Show', [
-            'product' => $this->transformProduct($product, true),
+            'product' => $payload,
             'relatedProducts' => $relatedProducts,
         ]);
+    }
+
+    /**
+     * @param  \Illuminate\Support\Collection<int, \App\Models\Rating>  $ratings
+     * @return array<int, array<string, mixed>>
+     */
+    private function mapReviews($ratings): array
+    {
+        return $ratings
+            ->map(fn ($rating) => [
+                'id' => $rating->id,
+                'score' => (int) $rating->score,
+                'comment' => $rating->comment,
+                'author' => $rating->user?->name ?? 'Client',
+                'created_at' => optional($rating->created_at)->toDateString(),
+            ])
+            ->values()
+            ->all();
+    }
+
+    private function userRatingFor(Request $request, Product $product): ?int
+    {
+        $userId = $request->user()?->id;
+        if (! $userId) {
+            return null;
+        }
+
+        $rating = $product->ratings->firstWhere('user_id', $userId);
+
+        return $rating ? (int) $rating->score : null;
     }
 
     public function buy(Product $product): Response
     {
         $product->load([
             'category:id,name,slug',
-            'shop:id,name,city,phone,logo,user_id',
+            'shop' => fn ($q) => $q->select(['id', 'name', 'city', 'phone', 'logo', 'user_id'])->withRatingStats(),
             'shop.user:id,name,phone',
             'medias:id,product_id,url,type,is_principal',
-        ])->loadCount('orders as sold_count');
+        ])->loadCount('orders as sold_count')
+            ->loadAvg('ratings as average_rating', 'score')
+            ->loadCount('ratings as ratings_count');
 
         return Inertia::render('Products/Buy', [
             'product' => $this->transformProduct($product, true),
@@ -343,8 +473,8 @@ class ProductController extends Controller
             'sold_count' => (int) ($product->sold_count ?? 0),
             'is_new' => optional($product->created_at)->gt(now()->subDays(14)) ?? false,
             'is_favorite' => false,
-            'average_rating' => 4.6,
-            'reviews_count' => 0,
+            'average_rating' => $product->average_rating,
+            'ratings_count' => $product->ratings_count,
             'delivery_time' => '24-72h',
             'delivery_cost' => 1000,
             'free_delivery_threshold' => 10000,
@@ -357,7 +487,8 @@ class ProductController extends Controller
                 'id' => $product->shop->id,
                 'name' => $product->shop->name,
                 'logo' => $product->shop->logo_url,
-                'rating' => 4.8,
+                'rating' => $product->shop->average_rating,
+                'ratings_count' => $product->shop->ratings_count,
                 'city' => $product->shop->city,
                 'owner_name' => $withDetails ? $product->shop?->user?->name : null,
                 'owner_phone' => $product->shop->phone ?: $product->shop?->user?->phone,

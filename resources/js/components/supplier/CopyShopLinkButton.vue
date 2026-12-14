@@ -1,5 +1,6 @@
 <script setup>
 import { Button } from '@/components/ui/button';
+import { copyToClipboard } from '@/lib/utils';
 import { Copy } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -37,28 +38,16 @@ const shopPublicUrl = computed(() =>
 );
 
 const copyShopLink = async () => {
-    try {
-        if (navigator?.clipboard?.writeText) {
-            await navigator.clipboard.writeText(shopPublicUrl.value);
-        } else {
-            const input = document.createElement('textarea');
-            input.value = shopPublicUrl.value;
-            input.setAttribute('readonly', '');
-            input.style.position = 'absolute';
-            input.style.left = '-9999px';
-            document.body.appendChild(input);
-            input.select();
-            document.execCommand('copy');
-            document.body.removeChild(input);
-        }
-        copied.value = true;
-        if (copiedTimeout) clearTimeout(copiedTimeout);
-        copiedTimeout = setTimeout(() => {
-            copied.value = false;
-        }, 1800);
-    } catch (error) {
-        copied.value = false;
+    copied.value = await copyToClipboard(shopPublicUrl.value);
+    if (!copied.value) {
+        // Dernier recours : afficher le lien pour une copie manuelle.
+        window.prompt(t('supplier.copyPublicShopLink'), shopPublicUrl.value);
+        return;
     }
+    if (copiedTimeout) clearTimeout(copiedTimeout);
+    copiedTimeout = setTimeout(() => {
+        copied.value = false;
+    }, 1800);
 };
 
 onBeforeUnmount(() => {

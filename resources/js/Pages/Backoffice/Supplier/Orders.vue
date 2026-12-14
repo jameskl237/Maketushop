@@ -4,6 +4,7 @@ import CopyShopLinkButton from '@/components/supplier/CopyShopLinkButton.vue';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Head } from '@inertiajs/vue3';
+import { Clock } from 'lucide-vue-next';
 
 defineProps({
     orders: {
@@ -25,6 +26,19 @@ const formatDate = (value) => new Date(value).toLocaleDateString('fr-FR');
         :can-create-shop="false"
     >
         <template #content>
+            <!-- Les commandes internes (paiement plateforme) ne sont pas encore actives :
+                 pour l'instant tout passe par WhatsApp / hors plateforme -->
+            <div class="mb-4 flex items-start gap-3 rounded-xl border border-amber-300/40 bg-amber-50 p-4 text-sm dark:bg-amber-500/10">
+                <Clock class="mt-0.5 h-5 w-5 shrink-0 text-amber-500" />
+                <div>
+                    <p class="font-semibold text-amber-700 dark:text-amber-400">Commandes en ligne — bientôt disponible</p>
+                    <p class="mt-1 text-muted-foreground">
+                        Les commandes via paiement sur la plateforme arrivent bientôt. Pour l'instant, vos ventes
+                        se font directement avec vos clients via WhatsApp.
+                    </p>
+                </div>
+            </div>
+
             <Card>
                 <CardHeader>
                     <CardTitle>{{ $t('supplier.receivedOrders') }}</CardTitle>
@@ -49,7 +63,7 @@ const formatDate = (value) => new Date(value).toLocaleDateString('fr-FR');
                                 {{ $t('supplier.customer') }}: {{ order.customer_name || $t('supplier.unknown') }} ({{ order.customer_email || $t('supplier.emailUnavailable') }})
                             </p>
                             <p class="text-sm text-muted-foreground">
-                                {{ $t('supplier.date') }}: {{ formatDate(order.created_at) }} - {{ $t('supplier.orderTotal') }}: {{ order.total_price }} FCFA
+                                {{ $t('supplier.date') }}: {{ formatDate(order.created_at) }} - {{ $t('supplier.orderTotal') }}: {{ $fcfa(order.total_price) }}
                             </p>
 
                             <div class="mt-3 space-y-1 text-sm">
@@ -67,7 +81,7 @@ const formatDate = (value) => new Date(value).toLocaleDateString('fr-FR');
                                             :shop-name="item.shop_name"
                                         />
                                     </div>
-                                    <span class="text-muted-foreground">{{ $t('supplier.quantity') }}: {{ item.quantity }} - {{ item.price }} FCFA</span>
+                                    <span class="text-muted-foreground">{{ $t('supplier.quantity') }}: {{ item.quantity }} - {{ $fcfa(item.price) }}</span>
                                 </div>
                             </div>
                         </div>

@@ -2,14 +2,18 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import SupplierSidebar from '@/components/supplier/SupplierSidebar.vue';
 import { Button } from '@/components/ui/button';
-import { Link } from '@inertiajs/vue3';
-import { ChevronDown, ChevronUp, Menu, Package, ShoppingCart, Store } from 'lucide-vue-next';
-import { ref } from 'vue';
+import { Link, usePage } from '@inertiajs/vue3';
+import { Bot, Briefcase, ChevronDown, ChevronUp, ExternalLink, FileText, Menu, Package, ShoppingCart, Store } from 'lucide-vue-next';
+import { computed, ref } from 'vue';
+
+const page = usePage();
+const isVendeur = computed(() => !!page.props.auth?.is_vendeur);
+const isPrestataire = computed(() => !!page.props.auth?.is_prestataire);
 
 defineProps({
     title: {
         type: String,
-        required: true,
+        default: '',
     },
     subtitle: {
         type: String,
@@ -40,13 +44,19 @@ const toggleMobileSidebar = () => {
         <template #content>...</template>
       </SupplierLayout>
     -->
-    <AuthenticatedLayout :show-logo="false">
+    <AuthenticatedLayout>
         <template #header>
             <div class="flex items-center justify-between gap-4">
                 <div>
-                    <h2 class="text-xl font-semibold leading-tight text-foreground sm:text-2xl">{{ title }}</h2>
+                    <h2 v-if="title" class="text-xl font-semibold leading-tight text-foreground sm:text-2xl">{{ title }}</h2>
                     <p v-if="subtitle" class="mt-1 text-sm text-muted-foreground">{{ subtitle }}</p>
                 </div>
+                <Link prefetch :href="route('home')">
+                    <Button variant="outline" size="sm" class="gap-1.5">
+                        <ExternalLink class="h-4 w-4" />
+                        <span class="hidden sm:inline">Voir la plateforme</span>
+                    </Button>
+                </Link>
                 <!-- <Button
                     variant="outline"
                     size="icon"
@@ -62,7 +72,7 @@ const toggleMobileSidebar = () => {
 
         <div class="overflow-x-hidden py-6 sm:py-8">
             <div class="mx-auto max-w-7xl overflow-x-hidden px-4 sm:px-6 lg:px-8">
-                <div class="mb-4 md:hidden">
+                <div class="mb-4 lg:hidden">
                     <div class="rounded-xl border border-border bg-card p-3 shadow-sm">
                         <button
                             type="button"
@@ -81,7 +91,7 @@ const toggleMobileSidebar = () => {
                             id="supplier-mobile-sidebar"
                             class="mt-2 space-y-1 border-t border-border pt-3"
                         >
-                            <Link
+                            <Link prefetch
                                 :href="route('backoffice.supplier.dashboard')"
                                 class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-all duration-300"
                                 :class="activeRoute === 'backoffice.supplier.dashboard'
@@ -92,7 +102,7 @@ const toggleMobileSidebar = () => {
                                 <Store class="h-4 w-4" />
                                 {{ $t('common.dashboard') }}
                             </Link>
-                            <Link
+                            <Link prefetch
                                 :href="route('backoffice.supplier.shops.index')"
                                 class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-all duration-300"
                                 :class="activeRoute === 'backoffice.supplier.shops.index'
@@ -103,7 +113,18 @@ const toggleMobileSidebar = () => {
                                 <Store class="h-4 w-4" />
                                 {{ $t('supplier.shops') }}
                             </Link>
-                            <Link
+                            <Link prefetch
+                                :href="route('backoffice.supplier.assistant.index')"
+                                class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-all duration-300"
+                                :class="activeRoute === 'backoffice.supplier.assistant.index'
+                                    ? 'bg-primary/12 text-primary font-medium'
+                                    : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'"
+                                @click="mobileSidebarVisible = false"
+                            >
+                                <Bot class="h-4 w-4" />
+                                {{ $t('supplier.assistantNav') }}
+                            </Link>
+                            <Link prefetch
                                 :href="route('backoffice.supplier.orders.index')"
                                 class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-all duration-300"
                                 :class="activeRoute === 'backoffice.supplier.orders.index'
@@ -114,7 +135,8 @@ const toggleMobileSidebar = () => {
                                 <ShoppingCart class="h-4 w-4" />
                                 {{ $t('supplier.orders') }}
                             </Link>
-                            <Link
+                            <Link prefetch
+                                v-if="isVendeur"
                                 :href="route('backoffice.supplier.products.index')"
                                 class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-all duration-300"
                                 :class="activeRoute === 'backoffice.supplier.products.index'
@@ -124,6 +146,30 @@ const toggleMobileSidebar = () => {
                             >
                                 <Package class="h-4 w-4" />
                                 {{ $t('supplier.products') }}
+                            </Link>
+                            <Link prefetch
+                                v-if="isPrestataire"
+                                :href="route('backoffice.supplier.services.index')"
+                                class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-all duration-300"
+                                :class="activeRoute === 'backoffice.supplier.services.index'
+                                    ? 'bg-primary/12 text-primary font-medium'
+                                    : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'"
+                                @click="mobileSidebarVisible = false"
+                            >
+                                <Briefcase class="h-4 w-4" />
+                                {{ $t('supplier.services') }}
+                            </Link>
+                            <Link prefetch
+                                v-if="isPrestataire"
+                                :href="route('backoffice.supplier.quote-requests.index')"
+                                class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-all duration-300"
+                                :class="activeRoute === 'backoffice.supplier.quote-requests.index'
+                                    ? 'bg-primary/12 text-primary font-medium'
+                                    : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'"
+                                @click="mobileSidebarVisible = false"
+                            >
+                                <FileText class="h-4 w-4" />
+                                {{ $t('supplier.quoteRequests') }}
                             </Link>
                             <Button
                                 v-if="canCreateShop"
@@ -151,7 +197,7 @@ const toggleMobileSidebar = () => {
                     </aside>
 
                     <main class="min-w-0 space-y-6 overflow-x-hidden">
-                        <slot name="content" />
+                        <slot name="content"><slot /></slot>
                     </main>
                 </div>
             </div>

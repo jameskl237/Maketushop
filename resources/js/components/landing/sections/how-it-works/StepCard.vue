@@ -1,11 +1,4 @@
 <script setup>
-import { Card, CardContent } from '@/components/ui/card';
-
-/**
- * @component StepCard
- * @description Carte d'étape process.
- * @example <StepCard :step="step" :index="1" />
- */
 defineProps({
     step: { type: Object, required: true },
     index: { type: Number, required: true },
@@ -13,15 +6,26 @@ defineProps({
 </script>
 
 <template>
-    <Card class="border-border/70">
-        <CardContent class="space-y-3 p-6">
-            <div class="inline-flex h-8 w-8 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
-                {{ index }}
+    <div class="group relative rounded-[32px] border border-white/20 bg-glass/30 p-8 backdrop-blur-xl transition-all duration-500 hover:shadow-2xl hover:shadow-pink/5 hover:-translate-y-2 dark:bg-white/5">
+        <!-- Oversized Background Number -->
+        <div class="absolute -right-4 -top-8 select-none font-display text-[120px] font-black text-primary/5 transition-colors group-hover:text-primary/10">
+            0{{ index }}
+        </div>
+
+        <div class="relative z-10">
+            <div class="mb-6 flex h-12 w-12 items-center justify-center rounded-2xl bg-mesh-gradient text-white shadow-lg shadow-primary/20">
+                <span class="font-display text-lg font-black">{{ index }}</span>
             </div>
-            <h3 class="text-xl font-semibold">{{ step.title }}</h3>
-            <p class="text-sm text-muted-foreground">{{ step.description }}</p>
-        </CardContent>
-    </Card>
+
+            <h3 class="font-display text-[22px] font-black leading-tight text-foreground transition-colors group-hover:text-primary">
+                {{ step.title }}
+            </h3>
+            <p class="mt-4 text-[15px] leading-relaxed text-muted-foreground/80">
+                {{ step.description }}
+            </p>
+        </div>
+
+        <!-- Progress Connector (mobile only) -->
+        <div class="mt-6 flex h-1 w-12 rounded-full bg-gradient-to-r from-primary to-transparent md:hidden"></div>
+    </div>
 </template>
-
-

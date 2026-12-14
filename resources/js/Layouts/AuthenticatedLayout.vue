@@ -1,10 +1,10 @@
 <script setup>
 import { ref } from 'vue';
-import ApplicationLogo from '@/Components/ApplicationLogo.vue';
-import Dropdown from '@/Components/Dropdown.vue';
-import DropdownLink from '@/Components/DropdownLink.vue';
-import NavLink from '@/Components/NavLink.vue';
-import ResponsiveNavLink from '@/Components/ResponsiveNavLink.vue';
+import Dropdown from '@/components/Dropdown.vue';
+import NotificationBell from '@/Components/NotificationBell.vue';
+import DropdownLink from '@/components/DropdownLink.vue';
+import NavLink from '@/components/NavLink.vue';
+import ResponsiveNavLink from '@/components/ResponsiveNavLink.vue';
 import LanguageSwitcher from '@/components/LanguageSwitcher.vue';
 import ThemeToggle from '@/components/ThemeToggle.vue';
 import { Link } from '@inertiajs/vue3';
@@ -34,11 +34,10 @@ const showingNavigationDropdown = ref(false);
                     <div class="flex h-16 justify-between">
                         <div class="flex">
                             <!-- Logo -->
-                            <div v-if="showLogo" class="flex shrink-0 items-center">
-                                <Link :href="route('dashboard')">
-                                    <ApplicationLogo
-                                        class="block h-8 w-auto fill-current text-primary sm:h-9"
-                                    />
+                            <div class="flex shrink-0 items-center">
+                                <Link href="/" class="flex items-center gap-2" title="MaketuShop">
+                                    <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-primary font-display text-base font-black text-white">M</span>
+                                    <span class="hidden font-display text-lg font-extrabold tracking-tight text-foreground sm:inline">Maketu<span class="text-primary">Shop</span></span>
                                 </Link>
                             </div>
 
@@ -58,6 +57,7 @@ const showingNavigationDropdown = ref(false);
                         <div class="hidden sm:ms-6 sm:flex sm:items-center gap-2">
                             <LanguageSwitcher :floating="false" />
                             <ThemeToggle :floating="false" />
+                            <NotificationBell v-if="$page.props.auth?.user" />
 
                             <!-- Settings Dropdown -->
                             <div class="relative ms-3">
@@ -66,12 +66,12 @@ const showingNavigationDropdown = ref(false);
                                         <span class="inline-flex rounded-md">
                                             <button
                                                 type="button"
-                                                class="inline-flex items-center rounded-md border border-transparent bg-transparent px-3 py-2 text-sm font-medium leading-4 text-muted-foreground transition duration-150 ease-in-out hover:text-foreground focus:outline-none"
+                                                class="inline-flex max-w-[10rem] items-center rounded-md border border-transparent bg-transparent px-3 py-2 text-sm font-medium leading-4 text-muted-foreground transition duration-150 ease-in-out hover:text-foreground focus:outline-none lg:max-w-xs"
                                             >
-                                                {{ $page.props.auth.user.name }}
+                                                <span class="truncate">{{ $page.props.auth.user.name }}</span>
 
                                                 <svg
-                                                    class="-me-0.5 ms-2 h-4 w-4"
+                                                    class="-me-0.5 ms-2 h-4 w-4 shrink-0"
                                                     xmlns="http://www.w3.org/2000/svg"
                                                     viewBox="0 0 20 20"
                                                     fill="currentColor"
@@ -207,6 +207,16 @@ const showingNavigationDropdown = ref(false);
                     <slot name="header" />
                 </div>
             </header>
+
+            <!-- Flash Messages -->
+            <div v-if="$page.props.flash.success || $page.props.flash.error" class="mx-auto max-w-7xl mt-4 px-4 sm:px-6 lg:px-8">
+                <div v-if="$page.props.flash.success" class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded relative" role="alert">
+                    <span class="block sm:inline">{{ $page.props.flash.success }}</span>
+                </div>
+                <div v-if="$page.props.flash.error" class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative" role="alert">
+                    <span class="block sm:inline">{{ $page.props.flash.error }}</span>
+                </div>
+            </div>
 
             <!-- Page Content -->
             <main>

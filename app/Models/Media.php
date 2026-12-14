@@ -3,7 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Support\Facades\Storage;
+use App\Support\MediaUrl;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -16,21 +16,26 @@ class Media extends Model
 
     public function getFullUrlAttribute()
     {
-        // Si le fichier existe, retourne une URL complète
-        return $this->url
-            ? asset(Storage::url($this->url))
-            : null;
+        if (!$this->url) return null;
+        // External URLs (Picsum, etc.) returned as-is
+        return MediaUrl::from($this->url);
     }
     
     protected $fillable = [
         'url',
         'type',
         'is_principal',
-        'product_id'
+        'product_id',
+        'service_id'
     ];
 
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    public function service(): BelongsTo
+    {
+        return $this->belongsTo(Service::class);
     }
 }

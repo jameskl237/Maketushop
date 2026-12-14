@@ -3,7 +3,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Link, usePage } from '@inertiajs/vue3';
-import { BarChart3, Package, ShoppingCart, Sparkles, Store } from 'lucide-vue-next';
+import { BarChart3, Bot, Briefcase, FileText, Package, ShoppingCart, Sparkles, Store } from 'lucide-vue-next';
+import { computed } from 'vue';
 
 defineProps({
     activeRoute: {
@@ -19,12 +20,28 @@ defineProps({
 const emit = defineEmits(['navigate', 'create-shop']);
 const page = usePage();
 
-const navigationItems = [
-    { key: 'dashboard', labelKey: 'common.dashboard', icon: BarChart3, route: 'backoffice.supplier.dashboard', disabled: false },
-    { key: 'shops', labelKey: 'supplier.shops', icon: Store, route: 'backoffice.supplier.shops.index', disabled: false },
-    { key: 'orders', labelKey: 'supplier.orders', icon: ShoppingCart, route: 'backoffice.supplier.orders.index', disabled: false },
-    { key: 'products', labelKey: 'supplier.products', icon: Package, route: 'backoffice.supplier.products.index', disabled: false },
+const isVendeur = computed(() => !!page.props.auth?.is_vendeur);
+const isPrestataire = computed(() => !!page.props.auth?.is_prestataire);
+
+// cap : 'vendeur' (produits), 'prestataire' (services/devis), null (toujours visible)
+const allItems = [
+    { key: 'dashboard', labelKey: 'common.dashboard', icon: BarChart3, route: 'backoffice.supplier.dashboard', soon: false, cap: null },
+    { key: 'shops', labelKey: 'supplier.shops', icon: Store, route: 'backoffice.supplier.shops.index', soon: false, cap: null },
+    { key: 'products', labelKey: 'supplier.products', icon: Package, route: 'backoffice.supplier.products.index', soon: false, cap: 'vendeur' },
+    { key: 'services', labelKey: 'supplier.services', icon: Briefcase, route: 'backoffice.supplier.services.index', soon: false, cap: 'prestataire' },
+    { key: 'quotes', labelKey: 'supplier.quoteRequests', icon: FileText, route: 'backoffice.supplier.quote-requests.index', soon: false, cap: 'prestataire' },
+    { key: 'assistant', labelKey: 'supplier.assistantNav', icon: Bot, route: 'backoffice.supplier.assistant.index', soon: false, cap: null },
+    // Commandes en ligne : visibles mais marquées "bientôt" (paiement plateforme pas encore actif)
+    { key: 'orders', labelKey: 'supplier.orders', icon: ShoppingCart, route: 'backoffice.supplier.orders.index', soon: true, cap: null },
 ];
+
+const navigationItems = computed(() =>
+    allItems.filter((item) => {
+        if (item.cap === 'vendeur') return isVendeur.value;
+        if (item.cap === 'prestataire') return isPrestataire.value;
+        return true;
+    }),
+);
 
 const onNavigate = () => emit('navigate');
 </script>
@@ -53,7 +70,7 @@ const onNavigate = () => emit('navigate');
             <CardContent class="p-3">
                 <nav class="space-y-1" :aria-label="$t('supplier.navigation')">
                     <template v-for="item in navigationItems" :key="item.key">
-                        <Link
+                        <Link prefetch
                             v-if="item.route"
                             :href="route(item.route)"
                             class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-all duration-300"
@@ -64,6 +81,9 @@ const onNavigate = () => emit('navigate');
                         >
                             <component :is="item.icon" class="h-4 w-4" />
                             <span>{{ $t(item.labelKey) }}</span>
+                            <Badge v-if="item.soon" variant="outline" class="ml-auto text-[9px] font-semibold text-amber-600">
+                                Bientôt
+                            </Badge>
                         </Link>
 
                         <button

@@ -3,60 +3,133 @@
 @tailwind utilities;
 
 @layer base {
+  html { color-scheme: light; }
+  html.dark { color-scheme: dark; }
+  body { @apply bg-background text-foreground; }
+
   :root {
-    --background: 0 0% 100%;
-    --foreground: 221 55% 18%;
-    --card: 0 0% 100%;
-    --card-foreground: 221 55% 18%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 221 55% 18%;
-    --primary: 214 90% 54%;
-    --primary-foreground: 0 0% 100%;
-    --secondary: 214 100% 96%;
-    --secondary-foreground: 221 55% 20%;
-    --muted: 220 60% 97%;
-    --muted-foreground: 222 24% 42%;
-    --accent: 329 100% 96%;
-    --accent-foreground: 332 70% 30%;
-    --destructive: 0 78% 58%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 217 66% 89%;
-    --input: 217 66% 89%;
-    --ring: 214 90% 54%;
-    --chart-1: 214 90% 54%;
-    --chart-2: 332 78% 63%;
-    --chart-3: 197 81% 53%;
-    --chart-4: 268 83% 66%;
-    --chart-5: 352 83% 66%;
-    --radius: 0.5rem
+    --primary: #F43F5E;
+    --primary-rgb: 244 63 94;
+    --primary-hover: #E11D48;
+    --primary-hover-rgb: 225 29 72;
+    --orange: #FB923C;
+    --orange-rgb: 251 146 60;
+    /* Fond neutre façon grandes marketplaces : cartes blanches sur gris très clair. */
+    --bg: #F4F4F6;
+    --bg-rgb: 244 244 246;
+    --card: #FFFFFF;
+    --card-rgb: 255 255 255;
+    --muted-rgb: 238 238 242;
+    --text: #0F172A;
+    --text-rgb: 15 23 42;
+    --text-muted: #475569;
+    --text-muted-rgb: 71 85 105;
+    --text-light: #64748B;
+    --text-light-rgb: 100 116 139;
+    /* En-tête de la boutique (sombre dans les deux thèmes, comme Amazon). */
+    --header-rgb: 19 17 23;
+    --header-2-rgb: 32 29 37;
+    --green: #00C48C;
+    --green-rgb: 0 196 140;
+    --amber: #F59E0B;
+    --amber-rgb: 245 158 11;
+    --border: rgba(15,23,42,0.10);
+    --radius: 0.75rem;
+
+    /* Refined Liquid Glass */
+    --glass-bg: rgba(255, 255, 255, 0.72);
+    --glass-border: rgba(255, 255, 255, 0.5);
+    --glass-shadow: 0 8px 32px rgba(244, 63, 94, 0.08), inset 0 1px 0 rgba(255,255,255,0.8);
+    --mesh-gradient: radial-gradient(at 0% 0%, #F43F5E 0px, transparent 50%),
+                    radial-gradient(at 100% 0%, #FB923C 0px, transparent 50%),
+                    radial-gradient(at 100% 100%, #FDBA74 0px, transparent 50%),
+                    radial-gradient(at 0% 100%, #E11D48 0px, transparent 50%);
   }
   .dark {
-    --background: 218 38% 6%;
-    --foreground: 42 100% 90%;
-    --card: 220 34% 8%;
-    --card-foreground: 42 100% 92%;
-    --popover: 220 34% 8%;
-    --popover-foreground: 42 100% 92%;
-    --primary: 28 96% 56%;
-    --primary-foreground: 220 40% 10%;
-    --secondary: 48 97% 45%;
-    --secondary-foreground: 223 47% 11%;
-    --muted: 218 26% 16%;
-    --muted-foreground: 42 50% 76%;
-    --accent: 42 92% 50%;
-    --accent-foreground: 222 47% 11%;
-    --destructive: 0 68% 50%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 28 70% 34%;
-    --input: 220 28% 14%;
-    --ring: 42 92% 50%;
-    --chart-1: 28 96% 56%;
-    --chart-2: 42 92% 50%;
-    --chart-3: 15 90% 58%;
-    --chart-4: 55 96% 58%;
-    --chart-5: 36 96% 62%
+    --primary: #FB7185;
+    --primary-rgb: 251 113 133;
+    --primary-hover: #F43F5E;
+    --primary-hover-rgb: 244 63 94;
+    --orange: #FDBA74;
+    --orange-rgb: 253 186 116;
+    /* Une seule famille de gris neutres pour tout le site en sombre. */
+    --bg: #121115;
+    --bg-rgb: 18 17 21;
+    --card: #1C1B20;
+    --card-rgb: 28 27 32;
+    --muted-rgb: 39 37 44;
+    --text: #F4F4F5;
+    --text-rgb: 244 244 245;
+    --text-muted: #C4C2C9;
+    --text-muted-rgb: 196 194 201;
+    --text-light: #9C99A3;
+    --text-light-rgb: 156 153 163;
+    --header-rgb: 12 11 14;
+    --header-2-rgb: 24 23 28;
+    --green: #00D99B;
+    --green-rgb: 0 217 155;
+    --amber: #FBBF24;
+    --amber-rgb: 251 191 36;
+    --border: rgba(255,255,255,0.10);
+
+    /* Refined Liquid Glass Dark */
+    --glass-bg: rgba(28, 27, 32, 0.80);
+    --glass-border: rgba(255, 255, 255, 0.10);
+    --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255,255,255,0.06);
+    --mesh-gradient: radial-gradient(at 0% 0%, #FB7185 0px, transparent 50%),
+                    radial-gradient(at 100% 0%, #FDBA74 0px, transparent 50%),
+                    radial-gradient(at 100% 100%, #F43F5E 0px, transparent 50%),
+                    radial-gradient(at 0% 100%, #121115 0px, transparent 50%);
   }
 }
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-2xl text-sm font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:pointer-events-none disabled:opacity-50 px-4 py-2;
+  }
+
+  .btn-primary {
+    @apply bg-primary text-white shadow-sm hover:bg-primary/90 active:scale-95;
+  }
+
+  .btn-danger {
+    @apply text-destructive hover:text-destructive-foreground;
+  }
+
+  /* Refined liquid glass card */
+  .glass-card {
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-shadow);
+    backdrop-filter: blur(20px) saturate(1.8);
+    -webkit-backdrop-filter: blur(20px) saturate(1.8);
+    border-radius: 1.5rem;
+  }
+
+  /* Section label pill */
+  .section-label {
+    @apply inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-primary;
+  }
+}
+
+/* Form controls */
+.form-input {
+  @apply mt-1 block w-full rounded-2xl border border-input bg-background text-foreground shadow-sm placeholder:text-muted-foreground px-4 py-2.5 text-sm focus:border-ring focus:ring-ring;
+}
+
+.form-select {
+  @apply mt-1 block w-full rounded-2xl border border-input bg-background text-foreground text-sm px-4 py-2.5 focus:border-ring focus:ring-ring appearance-none;
+}
+
+.form-textarea {
+  @apply mt-1 block w-full rounded-2xl border border-input bg-background text-foreground text-sm px-4 py-2.5 focus:border-ring focus:ring-ring;
+}
+
+.form-checkbox {
+  @apply rounded-lg text-foreground border border-input bg-background;
+}
+
+/* ─── Animations ─── */
 
 @keyframes float {
   0%, 100% { transform: translateY(0); }
@@ -70,13 +143,149 @@
   100% { transform: translate(0, 0) scale(1); }
 }
 
-.animate-float {
-  animation: float 4s ease-in-out infinite;
+@keyframes blob-slow {
+  0% { transform: translate(0,0) scale(1); }
+  33% { transform: translate(18px, -14px) scale(1.06); }
+  66% { transform: translate(-12px, 10px) scale(0.97); }
+  100% { transform: translate(0,0) scale(1); }
 }
 
-.animate-blob {
-  animation: blob 8s ease-in-out infinite;
+/* Page enter animation */
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
+
+/* Stagger reveal for list items */
+@keyframes reveal-up {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes reveal-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Shimmer for skeletons */
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.animate-float { animation: float 4s ease-in-out infinite; }
+.animate-blob { animation: blob 8s ease-in-out infinite; }
+.animate-blob-slow { animation: blob-slow 12s ease-in-out infinite; }
+
+/* Page transition (fallback for browsers without View Transitions) */
+.page-fade-enter-active {
+  animation: page-enter 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.page-fade-leave-active {
+  transition: opacity 0.15s ease;
+}
+.page-fade-enter-from { opacity: 0; }
+.page-fade-leave-to { opacity: 0; }
+
+/* ─── View Transitions API — morph effect ─── */
+
+/* Default cross-fade for the whole page */
+/* Courte : la nouvelle page doit apparaître vite, pas après une longue animation. */
+::view-transition-old(root) {
+  animation: 140ms cubic-bezier(0.4, 0, 1, 1) both vt-fade-out;
+}
+::view-transition-new(root) {
+  animation: 220ms cubic-bezier(0, 0, 0.2, 1) both vt-slide-in;
+}
+
+@keyframes vt-fade-out {
+  from { opacity: 1; transform: scale(1); }
+  to   { opacity: 0; transform: scale(0.97); }
+}
+
+@keyframes vt-slide-in {
+  from { opacity: 0; transform: translateY(12px) scale(0.98); }
+  to   { opacity: 1; transform: translateY(0)   scale(1); }
+}
+
+/* Product image morphs into the detail hero image */
+::view-transition-old(product-hero),
+::view-transition-new(product-hero) {
+  animation-duration: 380ms;
+  animation-timing-function: cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+/* Category pill morphs when selected */
+::view-transition-old(category-chip),
+::view-transition-new(category-chip) {
+  animation-duration: 280ms;
+  animation-timing-function: cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+/* Header bar stays fixed during transition */
+::view-transition-old(topbar),
+::view-transition-new(topbar) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+/* Bottom nav stays fixed too */
+::view-transition-old(bottomnav),
+::view-transition-new(bottomnav) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+/* Barre de progression Inertia (navigation) : plus épaisse et visible. */
+#nprogress .bar {
+  height: 3px !important;
+  z-index: 9999 !important; /* au-dessus du loader de navigation */
+  box-shadow: 0 0 8px rgb(var(--primary-rgb) / 0.6);
+}
+
+/* Reveal utilities */
+.animate-reveal-up {
+  animation: reveal-up 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.animate-reveal-fade {
+  animation: reveal-fade 0.35s ease both;
+}
+
+/* Skeleton shimmer */
+.skeleton {
+  background: linear-gradient(90deg, var(--card) 25%, rgba(91,46,255,0.05) 50%, var(--card) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.6s infinite;
+  border-radius: 1rem;
+}
+
+/* ─── Glass ─── */
+
+.shadow-glass {
+  box-shadow: var(--glass-shadow);
+}
+
+.shadow-inner {
+  box-shadow: inset 0 6px 20px rgba(2,6,23,0.45);
+}
+
+.bg-mesh {
+  background-image: var(--mesh-gradient);
+}
+
+/* ─── Base ─── */
 
 @layer base {
   * {
@@ -84,9 +293,17 @@
   }
   body {
     @apply bg-background text-foreground;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
   }
 
-  /* Keep browser autofill fields consistent with light/dark theme */
+  /* Smooth scrolling */
+  html {
+    scroll-behavior: smooth;
+    overflow-x: hidden;
+  }
+
   input:-webkit-autofill,
   input:-webkit-autofill:hover,
   input:-webkit-autofill:focus,
@@ -96,9 +313,21 @@
   select:-webkit-autofill,
   select:-webkit-autofill:hover,
   select:-webkit-autofill:focus {
-    -webkit-box-shadow: 0 0 0 1000px hsl(var(--background)) inset !important;
-    -webkit-text-fill-color: hsl(var(--foreground)) !important;
-    caret-color: hsl(var(--foreground));
+    -webkit-box-shadow: 0 0 0 1000px var(--bg) inset !important;
+    -webkit-text-fill-color: var(--text) !important;
+    caret-color: var(--text);
     transition: background-color 9999s ease-in-out 0s;
   }
+}
+
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+  /* Stagger delay utilities */
+  .delay-50  { animation-delay: 50ms; }
+  .delay-100 { animation-delay: 100ms; }
+  .delay-150 { animation-delay: 150ms; }
+  .delay-200 { animation-delay: 200ms; }
+  .delay-300 { animation-delay: 300ms; }
 }
